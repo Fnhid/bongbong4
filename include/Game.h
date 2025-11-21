@@ -4,7 +4,7 @@
 #include <glm/glm.hpp>
 
 class Game {
-public:
-    Game();
-}
+ public:
+  Game();
+};
 #endif
