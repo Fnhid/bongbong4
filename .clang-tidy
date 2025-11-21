@@ -1,0 +1,25 @@
+Checks: 'readability-identifier-naming'
+CheckOptions:
+  # 지역 변수를 camelCase로
+  - key: readability-identifier-naming.LocalVariableCase
+    value: camelBack
+
+  # 멤버 변수를 camelCase로 (m_ 접두사 제거)
+  - key: readability-identifier-naming.MemberVariableCase
+    value: camelBack
+
+  # 매개변수를 camelCase로
+  - key: readability-identifier-naming.ParameterCase
+    value: camelBack
+
+  # 정적 변수를 camelCase로
+  - key: readability-identifier-naming.StaticVariableCase
+    value: camelBack
+
+  # 상수 매개변수를 camelCase로
+  - key: readability-identifier-naming.ConstantParameterCase
+    value: camelBack
+
+  # 지역 상수를 camelCase로
+  - key: readability-identifier-naming.LocalConstantCase
+    value: camelBack
