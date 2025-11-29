@@ -1,0 +1,105 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\USER\\source\\repos\\bongbong4\\build\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{E0222649-130E-3871-867D-8145AB874DF8}|Bongbong4.vcxproj|C:\\Users\\USER\\source\\repos\\bongbong4\\build\\MazeTypes.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{E0222649-130E-3871-867D-8145AB874DF8}|Bongbong4.vcxproj|solutionrelative:MazeTypes.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E0222649-130E-3871-867D-8145AB874DF8}|Bongbong4.vcxproj|C:\\Users\\USER\\source\\repos\\bongbong4\\include\\MazeGame.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E0222649-130E-3871-867D-8145AB874DF8}|Bongbong4.vcxproj|C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Direction.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E0222649-130E-3871-867D-8145AB874DF8}|Bongbong4.vcxproj|C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Board.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E0222649-130E-3871-867D-8145AB874DF8}|Bongbong4.vcxproj|C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Vec3.h||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 2,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{004be353-6879-467c-9d1e-9ac23cdf6d49}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{d78612c7-9962-4b83-95d9-268046dad23a}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "MazeTypes.h",
+              "DocumentMoniker": "C:\\Users\\USER\\source\\repos\\bongbong4\\build\\MazeTypes.h",
+              "RelativeDocumentMoniker": "MazeTypes.h",
+              "ToolTip": "C:\\Users\\USER\\source\\repos\\bongbong4\\build\\MazeTypes.h",
+              "RelativeToolTip": "MazeTypes.h",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAwAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2025-11-29T10:47:59.545Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "MazeGame.h",
+              "DocumentMoniker": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\MazeGame.h",
+              "RelativeDocumentMoniker": "..\\include\\MazeGame.h",
+              "ToolTip": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\MazeGame.h*",
+              "RelativeToolTip": "..\\include\\MazeGame.h*",
+              "ViewState": "AQIAABUAAAAAAAAAAAAAABwAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2025-11-29T10:47:43.919Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "Direction.h",
+              "DocumentMoniker": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Direction.h",
+              "RelativeDocumentMoniker": "..\\include\\Direction.h",
+              "ToolTip": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Direction.h",
+              "RelativeToolTip": "..\\include\\Direction.h",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2025-11-29T10:47:41.232Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "Board.h",
+              "DocumentMoniker": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Board.h",
+              "RelativeDocumentMoniker": "..\\include\\Board.h",
+              "ToolTip": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Board.h",
+              "RelativeToolTip": "..\\include\\Board.h",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2025-11-29T10:47:39.788Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "Vec3.h",
+              "DocumentMoniker": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Vec3.h",
+              "RelativeDocumentMoniker": "..\\include\\Vec3.h",
+              "ToolTip": "C:\\Users\\USER\\source\\repos\\bongbong4\\include\\Vec3.h",
+              "RelativeToolTip": "..\\include\\Vec3.h",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAcAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000680|",
+              "WhenOpened": "2025-11-27T03:30:49.651Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

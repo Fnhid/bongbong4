@@ -58,12 +58,17 @@ endif()
 set(SOURCES
         src/main.cpp
         src/glad.c
-        # 추가 소스 파일
+        src/MazeGame.cpp   
+        src/Board.cpp          
+        src/Sphere.cpp  
 )
 
 set(HEADERS
         include/glad/glad.h
-        # 추가 헤더 파일
+        include/MazeGame.h   
+        include/Board.h        
+        include/Sphere.h      
+        include/Vec3.h         
 )
 
 # 실행 파일 생성
