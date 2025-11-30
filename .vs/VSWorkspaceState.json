@@ -1,0 +1,19 @@
+{
+  "OutputFoldersPerTargetSystem": {
+    "\uB85C\uCEEC \uCEF4\uD4E8\uD130": [
+      "out\\build\\x64-Debug",
+      "out\\install\\x64-Debug"
+    ]
+  },
+  "ExpandedNodes": [
+    "",
+    "\\.idea",
+    "\\build",
+    "\\include\\glad",
+    "\\include\\KHR",
+    "\\out",
+    "\\out\\build"
+  ],
+  "SelectedNode": "\\include",
+  "PreviewInSolutionExplorer": false
+}
