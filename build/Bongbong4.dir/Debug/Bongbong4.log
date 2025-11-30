@@ -1,8 +1,0 @@
-﻿  MazeGame.cpp
-  main.cpp
-C:\Users\USER\source\repos\bongbong4\src\main.cpp(83,78): warning C4100: 'mods': 참조되지 않은 정식 매개 변수입니다.
-C:\Users\USER\source\repos\bongbong4\src\main.cpp(83,52): warning C4100: 'scancode': 참조되지 않은 정식 매개 변수입니다.
-C:\Users\USER\source\repos\bongbong4\src\main.cpp(180,9): warning C4189: 'otherId': 지역 변수가 초기화되었으나 참조되지 않았습니다.
-  코드를 생성하고 있습니다...
-C:\Users\USER\source\repos\bongbong4\src\main.cpp(104,1): warning C4701: 초기화되지 않았을 수 있는 'dir' 지역 변수를 사용했습니다.
-  Bongbong4.vcxproj -> C:\Users\USER\source\repos\bongbong4\build\Debug\Bongbong4.exe
