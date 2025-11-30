@@ -54,85 +54,114 @@ if(NOT OPENGL_FOUND)
     message(FATAL_ERROR "OpenGL not found!")
 endif()
 
-# 소스 파일
-set(SOURCES
-        src/main.cpp
+# ==================== SERVER 프로그램 ====================
+message(STATUS "📦 Building Server...")
+
+set(SERVER_SOURCES
+        src/Server_main.cpp
+        src/Server.cpp
+)
+
+set(SERVER_HEADERS
+        include/Server.h
+        include/MazeTypes.h
+        include/Direction.h
+        include/Player.h
+        include/Vec3.h
+)
+
+add_executable(Bongbong4Server ${SERVER_SOURCES} ${SERVER_HEADERS})
+
+target_include_directories(Bongbong4Server PRIVATE
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+# Server 링크 (네트워킹 라이브러리 필요시 추가)
+if(APPLE)
+    target_link_libraries(Bongbong4Server PRIVATE
+            "-framework Cocoa"
+            "-framework Foundation"
+    )
+    message(STATUS "✅ Server configured for macOS")
+elseif(UNIX AND NOT APPLE)
+    target_link_libraries(Bongbong4Server PRIVATE pthread)
+    message(STATUS "✅ Server configured for Linux")
+elseif(WIN32)
+    target_link_libraries(Bongbong4Server PRIVATE ws2_32)
+    message(STATUS "✅ Server configured for Windows")
+endif()
+
+# ==================== CLIENT 프로그램 ====================
+message(STATUS "📦 Building Client (OpenGL)...")
+
+set(CLIENT_SOURCES
+        src/Client_main.cpp
         src/glad.c
-        src/MazeGame.cpp   
-        src/Board.cpp          
-        src/Sphere.cpp  
+        src/MazeGame.cpp
+        src/Board.cpp
+        src/Sphere.cpp
 )
 
-set(HEADERS
+set(CLIENT_HEADERS
         include/glad/glad.h
-        include/MazeGame.h   
-        include/Board.h        
-        include/Sphere.h      
-        include/Vec3.h         
+        include/MazeGame.h
+        include/Board.h
+        include/Sphere.h
+        include/Vec3.h
 )
 
-# 실행 파일 생성
-add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
+add_executable(Bongbong4Client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
 # Include 경로
-target_include_directories(${PROJECT_NAME} PRIVATE
+target_include_directories(Bongbong4Client PRIVATE
         ${CMAKE_SOURCE_DIR}/include
         ${OPENGL_INCLUDE_DIR}
         ${glm_SOURCE_DIR}
 )
 
 # 라이브러리 링크
-target_link_libraries(${PROJECT_NAME} PRIVATE
+target_link_libraries(Bongbong4Client PRIVATE
         glfw
         ${OPENGL_LIBRARIES}
 )
 
 # 플랫폼/컴파일러별 설정
 if(WIN32)
-    # Windows 전용
-    target_link_libraries(${PROJECT_NAME} PRIVATE opengl32)
-
+    target_link_libraries(Bongbong4Client PRIVATE opengl32)
     if(MINGW)
-        # MinGW 전용 설정
-        target_link_libraries(${PROJECT_NAME} PRIVATE
-                gdi32    # GDI32 (Windows Graphics)
-                winmm    # Windows Multimedia
-        )
-        # 정적 링크 (선택사항)
-        # target_link_options(${PROJECT_NAME} PRIVATE -static-libgcc -static-libstdc++)
-        message(STATUS "✅ Configured for Windows (MinGW/GCC)")
+        target_link_libraries(Bongbong4Client PRIVATE gdi32 winmm)
+        message(STATUS "✅ Client configured for Windows (MinGW/GCC)")
     elseif(MSVC)
-        # MSVC 전용 설정
-        target_compile_options(${PROJECT_NAME} PRIVATE /W4)
-        message(STATUS "✅ Configured for Windows (MSVC)")
+        target_compile_options(Bongbong4Client PRIVATE /W4)
+        message(STATUS "✅ Client configured for Windows (MSVC)")
     endif()
-
 elseif(APPLE)
-    # macOS 전용
-    target_link_libraries(${PROJECT_NAME} PRIVATE
+    target_link_libraries(Bongbong4Client PRIVATE
             "-framework Cocoa"
             "-framework IOKit"
             "-framework CoreVideo"
             "-framework OpenGL"
     )
-    target_compile_definitions(${PROJECT_NAME} PRIVATE GL_SILENCE_DEPRECATION)
-    message(STATUS "✅ Configured for macOS")
-
+    target_compile_definitions(Bongbong4Client PRIVATE GL_SILENCE_DEPRECATION)
+    message(STATUS "✅ Client configured for macOS")
 elseif(UNIX AND NOT APPLE)
-    # Linux 전용
-    target_link_libraries(${PROJECT_NAME} PRIVATE
+    target_link_libraries(Bongbong4Client PRIVATE
             ${CMAKE_DL_LIBS}
             pthread
             X11
     )
-    message(STATUS "✅ Configured for Linux")
+    message(STATUS "✅ Client configured for Linux")
 endif()
 
-# Shader 파일 복사
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+# Shader 파일 복사 (Client만)
+add_custom_command(TARGET Bongbong4Client POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/shaders
-        $<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders
+        $<TARGET_FILE_DIR:Bongbong4Client>/shaders
 )
 
-message(STATUS "Configuration complete!")
+message(STATUS "✅ Configuration complete!")
+message(STATUS "")
+message(STATUS "Build targets:")
+message(STATUS "  - Bongbong4Server  (Server program)")
+message(STATUS "  - Bongbong4Client  (OpenGL Client)")
