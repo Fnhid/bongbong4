@@ -1,6 +1,6 @@
-﻿#include <GLFW/glfw3.h>
+﻿#include <glad/glad.h>
+#include <GLFW/glfw3.h>
 #include <arpa/inet.h>
-#include <glad/glad.h>
 #include <math.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -171,20 +171,46 @@ int main() {
   GLFWwindow* window = nullptr;
   if (!initGLFW_GLAD(window)) return -1;
 
+  std::string serverIP;
+  int serverPort;
+
+  std::cout << "==========================================\n";
+  std::cout << "    Maze Game Client\n";
+  std::cout << "==========================================\n";
+  std::cout << "Enter server IP (default: 127.0.0.1): ";
+  std::getline(std::cin, serverIP);
+  if (serverIP.empty()) {
+    serverIP = "127.0.0.1";
+  }
+
+  std::cout << "Enter server port (default: 12345): ";
+  std::string portStr;
+  std::getline(std::cin, portStr);
+  if (portStr.empty()) {
+    serverPort = 12345;
+  } else {
+    serverPort = std::stoi(portStr);
+  }
+
+  std::cout << "Connecting to " << serverIP << ":" << serverPort << "...\n";
+
   // 소켓 연결
   g_sock = socket(AF_INET, SOCK_STREAM, 0);
   if (g_sock < 0) {
-    std::cerr << "[Client] Socket failed\n";
+    std::cerr << "[Client] Socket creation failed\n";
     return -1;
   }
 
   struct sockaddr_in addr;
   addr.sin_family = AF_INET;
-  addr.sin_port = htons(12345);
-  inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+  addr.sin_port = htons(serverPort);
+  inet_pton(AF_INET, serverIP.c_str(), &addr.sin_addr);
 
   if (connect(g_sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-    std::cerr << "[Client] Connection failed. Run Server first!\n";
+    std::cerr << "[Client] Connection failed!\n";
+    std::cerr << "  - Check if server is running\n";
+    std::cerr << "  - Check IP address: " << serverIP << "\n";
+    std::cerr << "  - Check port: " << serverPort << "\n";
     close(g_sock);
     return -1;
   }

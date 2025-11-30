@@ -195,7 +195,42 @@ int main() {
   }
 
   GLFWwindow* window = nullptr;
-  if (!initGLFW_GLAD(window)) return -1;
+  if (!initGLFW_GLAD(window)) {
+    WSACleanup();
+    return -1;
+  }
+
+
+  // ===== TCP 소켓 생성 =====
+
+  std::string serverIP;
+  int serverPort;
+
+  g_sock = socket(AF_INET, SOCK_STREAM, 0);
+  if (g_sock == INVALID_SOCKET) {
+    std::cerr << "[Client] socket() failed.\n";
+    WSACleanup();
+    return -1;
+  }
+  std::cout << "==========================================\n";
+  std::cout << "    Maze Game Client\n";
+  std::cout << "==========================================\n";
+  std::cout << "Enter server IP (default: 127.0.0.1): ";
+  std::getline(std::cin, serverIP);
+  if (serverIP.empty()) {
+    serverIP = "127.0.0.1";
+  }
+
+  std::cout << "Enter server port (default: 12345): ";
+  std::string portStr;
+  std::getline(std::cin, portStr);
+  if (portStr.empty()) {
+    serverPort = 12345;
+  } else {
+    serverPort = std::stoi(portStr);
+  }
+
+  std::cout << "Connecting to " << serverIP << ":" << serverPort << "...\n";
 
   // ===== TCP 소켓 생성 =====
   g_sock = socket(AF_INET, SOCK_STREAM, 0);
@@ -204,7 +239,6 @@ int main() {
     WSACleanup();
     return -1;
   }
-
   sockaddr_in addr;
   addr.sin_family = AF_INET;
   addr.sin_port = htons(12345);
