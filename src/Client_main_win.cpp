@@ -14,7 +14,10 @@
 #include <math.h>
 
 #include <iostream>
+#include <sstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "MazeGame.h"
 #include "MazeTypes.h"
@@ -28,15 +31,41 @@ float g_cameraHeight = 12.0f;
 MazeGame g_game;
 bool g_gameOver = false;
 
-// ====== 서버 스냅샷 파싱 ======
+// ====== 서버 스냅샷/MAZE 파싱 ======
 void parseSnapshot(const char* buf) {
   std::string msg(buf);
 
+  // --- MAZE 패킷 처리 ---
   if (msg.find("MAZE") == 0) {
-    std::cout << "[Client] Received maze data\n";
+    std::stringstream ss(msg);
+
+    std::string header;
+    ss >> header;  // "MAZE"
+
+    // 🔥 서버 미로 크기와 맞춰야 함 (여기서는 100x100 가정)
+    const int ROW = 100;
+    const int COL = 100;
+
+    std::vector<std::vector<MazeCell>> cells(ROW, std::vector<MazeCell>(COL));
+
+    int type;
+    for (int r = 0; r < ROW; r++) {
+      for (int c = 0; c < COL; c++) {
+        if (!(ss >> type)) {
+          type = 0;  // 파싱 실패 시 기본값
+        }
+        MazeCell cell;
+        cell.type = type;
+        cells[r][c] = cell;
+      }
+    }
+
+    g_game.setMaze(cells, 1.0f);
+    std::cout << "[Client] Maze parsed & applied\n";
     return;
   }
 
+  // --- SNAP 패킷 처리 ---
   int myR, myC, otR, otC;
   if (sscanf_s(buf, "SNAP %d %d %d %d", &myR, &myC, &otR, &otC) == 4) {
     ServerSnapshot snap;
@@ -46,6 +75,24 @@ void parseSnapshot(const char* buf) {
     snap.otherCol = otC;
 
     g_game.applySnapshot(snap, g_myId);
+  }
+}
+
+// ===== 서버로부터 지속적으로 수신하는 네트워크 루프 =====
+void networkLoop() {
+  char buf[2048];
+
+  while (!g_gameOver) {
+    int n = recv(g_sock, buf, sizeof(buf) - 1, 0);
+    if (n <= 0) {
+      // 서버 끊김 등
+      std::cout << "[Client] recv() returned " << n
+                << ", exiting networkLoop\n";
+      break;
+    }
+
+    buf[n] = 0;
+    parseSnapshot(buf);
   }
 }
 
@@ -131,13 +178,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action,
 
   if (hasDir) {
     send(g_sock, cmd.c_str(), (int)cmd.size(), 0);
-
-    char buf[256];
-    int len = recv(g_sock, buf, sizeof(buf), 0);
-    if (len > 0) {
-      buf[len] = 0;
-      parseSnapshot(buf);
-    }
+    // 🔥 recv는 networkLoop가 맡으므로 여기서는 안 함
   }
 }
 
@@ -200,18 +241,10 @@ int main() {
     return -1;
   }
 
-
-  // ===== TCP 소켓 생성 =====
-
+  // ===== 서버 IP/포트 입력 =====
   std::string serverIP;
   int serverPort;
 
-  g_sock = socket(AF_INET, SOCK_STREAM, 0);
-  if (g_sock == INVALID_SOCKET) {
-    std::cerr << "[Client] socket() failed.\n";
-    WSACleanup();
-    return -1;
-  }
   std::cout << "==========================================\n";
   std::cout << "    Maze Game Client\n";
   std::cout << "==========================================\n";
@@ -239,10 +272,11 @@ int main() {
     WSACleanup();
     return -1;
   }
+
   sockaddr_in addr;
   addr.sin_family = AF_INET;
-  addr.sin_port = htons(12345);
-  inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+  addr.sin_port = htons(serverPort);
+  inet_pton(AF_INET, serverIP.c_str(), &addr.sin_addr);
 
   if (connect(g_sock, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
     std::cerr << "[Client] Connection failed. Run server first!\n";
@@ -253,16 +287,23 @@ int main() {
 
   std::cout << "[Client] Connected to server\n";
 
-  // ===== 초기 스냅샷 요청 =====
+  // ===== INIT 전송 =====
   std::string initCmd = "INIT";
   send(g_sock, initCmd.c_str(), (int)initCmd.size(), 0);
 
-  char buf[256];
-  int len = recv(g_sock, buf, sizeof(buf), 0);
-  if (len > 0) {
-    buf[len] = 0;
-    parseSnapshot(buf);
+  // 초기 응답 한 번 받아서 바로 반영 (MAZE or SNAP)
+  {
+    char buf[2048];
+    int len = recv(g_sock, buf, sizeof(buf) - 1, 0);
+    if (len > 0) {
+      buf[len] = 0;
+      parseSnapshot(buf);
+    }
   }
+
+  // ===== 네트워크 수신 스레드 시작 =====
+  std::thread netThread(networkLoop);
+  netThread.detach();
 
   // ===== 메인 루프 =====
   while (!glfwWindowShouldClose(window) && !g_gameOver) {
@@ -272,6 +313,7 @@ int main() {
   }
 
   // ===== 종료 =====
+  g_gameOver = true;
   closesocket(g_sock);
   WSACleanup();
   glfwTerminate();

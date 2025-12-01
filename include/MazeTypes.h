@@ -3,28 +3,30 @@
 #pragma once
 #include <vector>
 
-// ÇÑ Ä­(Cell)ÀÇ Á¤º¸: ³× ¹æÇâ º® + Ãß°¡ Å¸ÀÔ
-// type: 0=ÀÏ¹Ý ¹Ù´Ú, 2=¼Óµµ ¾ÆÀÌÅÛ, 3=goal, 4=½Ã¾ß ¾ÆÀÌÅÛ ...
+// ï¿½ï¿½ Ä­(Cell)ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½: ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ + ï¿½ß°ï¿½ Å¸ï¿½ï¿½
+// type: 0=ï¿½Ï¹ï¿½ ï¿½Ù´ï¿½, 2=ï¿½Óµï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½, 3=goal, 4=ï¿½Ã¾ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ...
 struct MazeCell {
-    bool wallUp    = true;
-    bool wallDown  = true;
-    bool wallLeft  = true;
-    bool wallRight = true;
-    int  type      = 0;
+  bool wallUp;
+  bool wallDown;
+  bool wallLeft;
+  bool wallRight;
+  int type;
+
+  MazeCell()
+      : wallUp(true),
+        wallDown(true),
+        wallLeft(true),
+        wallRight(true),
+        type(0) {}
 };
 
-enum class Direction {
-    Up,
-    Down,
-    Left,
-    Right
-};
+enum class Direction { Up, Down, Left, Right };
 
-// ¼­¹ö°¡ Å¬¶óÀÌ¾ðÆ®¿¡°Ô º¸³»´Â "ÇöÀç »óÅÂ" ½º³À¼¦
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Å¬ï¿½ï¿½ï¿½Ì¾ï¿½Æ®ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ "ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½" ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 struct ServerSnapshot {
-    std::vector<std::vector<MazeCell>> cells;
-    int myRow    = 0;
-    int myCol    = 0;
-    int otherRow = 0;
-    int otherCol = 0;
+  std::vector<std::vector<MazeCell>> cells;
+  int myRow = 0;
+  int myCol = 0;
+  int otherRow = 0;
+  int otherCol = 0;
 };

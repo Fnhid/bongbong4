@@ -1,6 +1,6 @@
-﻿#include <glad/glad.h>
-#include <GLFW/glfw3.h>
+﻿#include <GLFW/glfw3.h>
 #include <arpa/inet.h>
+#include <glad/glad.h>
 #include <math.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -25,8 +25,28 @@ void parseSnapshot(const char* buf) {
   std::string msg(buf);
 
   if (msg.find("MAZE") == 0) {
-    // 미로 파싱 (TODO: 구현 필요)
-    std::cout << "[Client] Received maze data\n";
+    std::stringstream ss(msg);
+
+    std::string header;
+    ss >> header;
+
+    const int ROW = 100;
+    const int COL = 100;
+
+    std::vector<std::vector<MazeCell>> cells(ROW, std::vector<MazeCell>(COL));
+
+    int type;
+    for (int r = 0; r < ROW; r++) {
+      for (int c = 0; c < COL; c++) {
+        ss >> type;
+        MazeCell cell;
+        cell.type = type;
+        cells[r][c] = cell;
+      }
+    }
+
+    g_game.setMaze(cells, 1.0f);
+    std::cout << "[Client] Maze parsed & applied\n";
     return;
   }
 
@@ -39,6 +59,39 @@ void parseSnapshot(const char* buf) {
     snap.otherCol = otC;
     g_game.applySnapshot(snap, g_myId);
   }
+}
+
+void parseMaze(const char* buf) {
+  std::string msg(buf);
+  std::stringstream ss(msg);
+
+  std::string header;
+  ss >> header;  // "MAZE"
+
+  const int ROW = 20;
+  const int COL = 20;
+
+  std::vector<std::vector<MazeCell>> cells(ROW, std::vector<MazeCell>(COL));
+
+  int type;
+  for (int r = 0; r < ROW; r++) {
+    for (int c = 0; c < COL; c++) {
+      ss >> type;
+      MazeCell cell;
+      cell.type = type;
+
+      // 🔥 벽 정보 추출 불가 → 서버는 단순 type만 보냄
+      // 벽 데이터는 MazeCell.wallUp 등 DFS 생성 시 이미 들어감
+      // 현재 구조는 "type만" 보내므로 벽 정보는 기본값 0
+
+      cells[r][c] = cell;
+    }
+  }
+
+  // MazeGame에 적용
+  g_game.setMaze(cells, 1.0f);
+
+  std::cout << "[Client] Maze parsed & applied\n";
 }
 
 // ===== OpenGL 콜백 (동일) =====

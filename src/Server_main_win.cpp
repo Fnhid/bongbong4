@@ -25,7 +25,7 @@ int Server::runServer() {
   }
 
   // 미로 생성 & 플레이어 초기화
-  generateMaze(30, 30);
+  generateMaze(100, 100);
   addPlayer("Client1");
   addPlayer("Client2");
   startGame();
