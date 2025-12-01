@@ -1,0 +1,168 @@
+#include "Server.h"
+
+// ===== Windows 전용 소켓 =====
+#include <mswsock.h>
+#include <winsock2.h>
+#include <ws2ipdef.h>
+#include <ws2tcpip.h>
+#pragma comment(lib, "ws2_32.lib")
+
+#include <iostream>
+#include <string>
+
+// poll → WSAPoll 대체
+#define poll WSAPoll
+#define pollfd WSAPOLLFD
+
+static const int PORT = 12345;
+
+int Server::runServer() {
+  // --- Winsock 초기화 ---
+  WSADATA wsa;
+  if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+    std::cout << "[Server] WSAStartup failed\n";
+    return -1;
+  }
+
+  // 미로 생성 & 플레이어 초기화
+  generateMaze(100, 100);
+  addPlayer("Client1");
+  addPlayer("Client2");
+  startGame();
+  std::cout << "[Server] Listening on port " << PORT << std::endl;
+
+  // --- 서버 소켓 생성 ---
+  SOCKET server_fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (server_fd == INVALID_SOCKET) {
+    std::cout << "[Server] socket() failed\n";
+    WSACleanup();
+    return -1;
+  }
+
+  int opt = 1;
+  setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, (char*)&opt, sizeof(opt));
+
+  sockaddr_in addr;
+  addr.sin_family = AF_INET;
+  addr.sin_addr.s_addr = INADDR_ANY;
+  addr.sin_port = htons(PORT);
+
+  if (bind(server_fd, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
+    std::cout << "[Server] bind failed\n";
+    closesocket(server_fd);
+    WSACleanup();
+    return -1;
+  }
+
+  listen(server_fd, 2);
+
+  // --- Windows poll 구조 ---
+  pollfd fds[3];
+  fds[0].fd = server_fd;
+  fds[0].events = POLLIN;
+
+  SOCKET client_fds[2] = {INVALID_SOCKET, INVALID_SOCKET};
+  int num_clients = 0;
+
+  float last_update = 0.0f;
+  float delta_time = 0.016f;
+
+  while (!isGameOver()) {
+    int ret = poll(fds, num_clients + 1, 100);
+    if (ret < 0) break;
+
+    // --- 새 클라이언트 접속 ---
+    if (fds[0].revents & POLLIN) {
+      SOCKET client_fd = accept(server_fd, nullptr, nullptr);
+      if (client_fd != INVALID_SOCKET && num_clients < 2) {
+        client_fds[num_clients] = client_fd;
+
+        fds[num_clients + 1].fd = client_fd;
+        fds[num_clients + 1].events = POLLIN;
+
+        num_clients++;
+        std::cout << "[Server] Client " << num_clients << " connected\n";
+      }
+    }
+
+    // --- 클라이언트 메시지 처리 ---
+    for (int i = 0; i < num_clients; ++i) {
+      if (fds[i + 1].revents & POLLIN) {
+        char buf[256];
+        int len = recv(client_fds[i], buf, sizeof(buf), 0);
+
+        if (len <= 0) {
+          std::cout << "[Server] Client " << i << " disconnected\n";
+          closesocket(client_fds[i]);
+          client_fds[i] = INVALID_SOCKET;
+          continue;
+        }
+
+        buf[len] = 0;
+        std::string msg(buf);
+        std::cout << "[Server] Recv from P" << i << ": " << msg << std::endl;
+
+        // 이동 처리
+        if (msg.find("MOVE UP") == 0)
+          handleMoveRequest(i, Direction::Up);
+        else if (msg.find("MOVE DOWN") == 0)
+          handleMoveRequest(i, Direction::Down);
+        else if (msg.find("MOVE LEFT") == 0)
+          handleMoveRequest(i, Direction::Left);
+        else if (msg.find("MOVE RIGHT") == 0)
+          handleMoveRequest(i, Direction::Right);
+
+        // INIT → 미로 전체 전송
+        else if (msg.find("INIT") == 0) {
+          ServerSnapshot snap = getSnapshotFor(i);
+
+          std::string maze_str = "MAZE";
+          for (auto& row : snap.cells) {
+            for (auto& cell : row) {
+              maze_str += " " + std::to_string(cell.type);
+            }
+          }
+
+          send(client_fds[i], maze_str.c_str(), (int)maze_str.size(), 0);
+          std::cout << "[Server] Sent maze to P" << i << "\n";
+        }
+
+        // --- 위치 스냅샷 전송 ---
+        ServerSnapshot snap = getSnapshotFor(i);
+        std::string snap_str = "SNAP " + std::to_string(snap.myRow) + " " +
+                               std::to_string(snap.myCol) + " " +
+                               std::to_string(snap.otherRow) + " " +
+                               std::to_string(snap.otherCol);
+
+        send(client_fds[i], snap_str.c_str(), (int)snap_str.size(), 0);
+        std::cout << "[Server] Sent to P" << i << ": " << snap_str << "\n";
+      }
+    }
+
+    // --- 게임 내부 타이머 업데이트 ---
+    last_update += delta_time;
+    if (last_update > 0.1f) {
+      update(delta_time);
+      last_update = 0.0f;
+    }
+  }
+
+  std::cout << "[Server] Game over. Winner: Player " << winnerId() << "\n";
+
+  // --- 소켓 정리 ---
+  for (int i = 0; i < num_clients; ++i) {
+    if (client_fds[i] != INVALID_SOCKET) closesocket(client_fds[i]);
+  }
+
+  closesocket(server_fd);
+  WSACleanup();
+  return 0;
+}
+
+// ========================
+//   main()
+// ========================
+int main() {
+  Server s;
+  return s.runServer();
+}
