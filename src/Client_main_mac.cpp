@@ -1,18 +1,23 @@
-﻿#include <GLFW/glfw3.h>
-#include <arpa/inet.h>
+﻿#ifndef CLI_MAC_REQ_HEADERS
+#define CLI_MAC_REQ_HEADERS
+#define GL_SILENCE_DEPRECATION
 #include <glad/glad.h>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#include <arpa/inet.h>
 #include <math.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
 #include <iostream>
 #include <string>
+#include <sstream>
 
 #include "MazeGame.h"
 #include "MazeTypes.h"
+#endif
 
-// ===== 전역 상태 (g_server 제거됨!) =====
+// init setting
 int g_sock = -1;
 int g_myId = 0;
 int g_width = 800;
@@ -281,7 +286,7 @@ int main() {
     parseSnapshot(buf);
   }
 
-  // 메인 루프
+  // main loop
   while (!glfwWindowShouldClose(window) && !g_gameOver) {
     render();
     glfwSwapBuffers(window);

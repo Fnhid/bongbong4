@@ -1,7 +1,6 @@
 #pragma once
-
+#include <glad/glad.h>
 #include "Vec3.h"
-#include <glad/glad.h> 
 
 class Sphere {
 public:

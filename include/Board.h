@@ -1,7 +1,9 @@
 #pragma once
-
+#ifndef BOARD_H
+#define BOARD_H
 #include <vector>
 #include <glad/glad.h>
+
 #include "MazeTypes.h"
 
 class Board {
@@ -19,3 +21,5 @@ private:
 
     void drawCell(int row, int col, const MazeCell& cell) const;
 };
+
+#endif
