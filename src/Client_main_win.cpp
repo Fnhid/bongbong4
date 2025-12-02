@@ -8,9 +8,10 @@
 // ========================
 //   OpenGL & Project Files
 // ========================
+#define GL_SILENCE_DEPRECATION
+#include <glad/glad.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include <glad/glad.h>
 #include <math.h>
 
 #include <iostream>
