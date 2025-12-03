@@ -27,59 +27,71 @@ bool g_gameOver = false;
 bool g_keyStates[4] = {false, false, false, false};
 enum KeyIndex { KEY_W = 0, KEY_A = 1, KEY_S = 2, KEY_D = 3 };
 float g_myVisibility = 15.0f;
+float g_speedTimer   = 0.0f;
+float g_visionTimer  = 0.0f;
 
 void parseSnapshot(const char* buf) {
-  std::string msg(buf);
+    std::string msg(buf);
 
-  if (msg.rfind("MAZE", 0) == 0) {
-    std::stringstream ss(msg);
+    // =====================
+    // MAZE 처리
+    // =====================
+    if (msg.rfind("MAZE", 0) == 0) {
+        std::stringstream ss(msg);
 
-    std::string header;
-    ss >> header;
+        std::string header;
+        ss >> header;
 
-    int rows, cols;
-    if (!(ss >> rows >> cols)) {
-      std::cout << "[Client] MAZE header parse failed\n";
-      return;
-    }
+        int rows, cols;
+        ss >> rows >> cols;
 
-    if (rows <= 0 || cols <= 0) {
-      std::cout << "[Client] MAZE invalid size\n";
-      return;
-    }
+        std::vector<std::vector<MazeCell>> cells(
+            rows, std::vector<MazeCell>(cols));
 
-    std::vector<std::vector<MazeCell>> cells(
-        rows, std::vector<MazeCell>(cols));
+        for (int r = 0; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c) {
+                int type, wu, wd, wl, wr;
+                ss >> type >> wu >> wd >> wl >> wr;
 
-    for (int r = 0; r < rows; ++r) {
-      for (int c = 0; c < cols; ++c) {
-        int type, wu, wd, wl, wr;
-        if (!(ss >> type >> wu >> wd >> wl >> wr)) {
-          type = 0;
-          wu = wd = wl = wr = 1;
+                MazeCell cell;
+                cell.type      = type;
+                cell.wallUp    = (wu != 0);
+                cell.wallDown  = (wd != 0);
+                cell.wallLeft  = (wl != 0);
+                cell.wallRight = (wr != 0);
+
+                cells[r][c] = cell;
+            }
         }
-        MazeCell cell;
-        cell.type      = type;
-        cell.wallUp    = (wu != 0);
-        cell.wallDown  = (wd != 0);
-        cell.wallLeft  = (wl != 0);
-        cell.wallRight = (wr != 0);
-        cells[r][c] = cell;
-      }
+
+        g_game.setMaze(cells, 1.0f);
+        return;  // MAZE면 여기서 끝
     }
 
-    g_game.setMaze(cells, 1.0f);
-    std::cout << "[Client] Maze parsed & applied\n";
-    return;
-  }
+    // =====================
+    // SNAP 처리 (9개 float)
+    // =====================
+    float myX, myY, myZ, otX, otY, otZ, myVis, speedT, visT;
 
-  float myX, myY, myZ, otX, otY, otZ, myVis;
-  if (sscanf_s(buf, "SNAP %f %f %f %f %f %f",
-             &myX, &myY, &myZ, &otX, &otY, &otZ) == 6) {
-    g_game.setMyPosition(myX, myY, myZ);
-    g_game.setOtherPosition(otX, otY, otZ);
-    g_myVisibility = myVis;
-  }
+    int n = sscanf(buf, "SNAP %f %f %f %f %f %f %f %f %f",
+                   &myX, &myY, &myZ,
+                   &otX, &otY, &otZ,
+                   &myVis, &speedT, &visT);
+
+    if (n == 9) {
+        g_game.setMyPosition(myX, myY, myZ);
+        g_game.setOtherPosition(otX, otY, otZ);
+        g_myVisibility = myVis;
+        g_speedTimer   = speedT;
+        g_visionTimer  = visT;
+
+        // 아이템 지우기 (있다면 유지)
+        g_game.clearItemAtWorldPos(myX, myZ);
+        g_game.clearItemAtWorldPos(otX, otZ);
+    } else {
+        // 디버그용으로 잠깐 켜두면 좋음
+        // std::cout << "[WARN] SNAP parse failed: '" << buf << "' (n=" << n << ")\n";
+    }
 }
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
@@ -191,6 +203,19 @@ void receiveFromServer() {
 
   if (len > 0) {
     buf[len] = 0;
+  // ✅ GAMEOVER 처리
+    if (strncmp(buf, "GAMEOVER", 8) == 0) {
+      int winner;
+      if (sscanf(buf, "GAMEOVER %d", &winner) == 1) {
+        std::cout << "[Client] Game over! Winner: Player " << winner << "\n";
+      } else {
+        std::cout << "[Client] Game over!\n";
+      }
+      g_gameOver = true;           // 메인 루프 탈출 트리거
+      return;
+    }
+
+
     parseSnapshot(buf);
   } else if (len == SOCKET_ERROR) {
     int err = WSAGetLastError();
@@ -237,7 +262,13 @@ void render() {
   glLoadIdentity();
 
   Vec3 c = g_game.getMyWorldCenter();
-  float cameraHeight = g_myVisibility * 1.5f;
+
+  float vis = g_myVisibility;
+  // 안전 범위(원하면 숫자 조절 가능)
+  if (vis < 5.0f)  vis = 5.0f;
+  if (vis > 35.0f) vis = 35.0f;
+
+  float cameraHeight = 10.0f + g_myVisibility * 0.5f;  // ← 4번에서 바꿀 값, 밑에서 다시 설명
   myLookAt(
     c.x,
     cameraHeight,
@@ -247,7 +278,76 @@ void render() {
   );
 
   g_game.draw();
+
+  // ===== 2D HUD 모드 전환 =====
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glLoadIdentity();
+  glOrtho(0, g_width, 0, g_height, -1, 1);
+
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix();
+  glLoadIdentity();
+
+  // 타이머를 0~1로 정규화 (서버에서 5초 사용중이면 5.0 기준)
+  float speedRatio  = (g_speedTimer   > 5.0f) ? 1.0f : g_speedTimer   / 5.0f;
+  float visionRatio = (g_visionTimer  > 5.0f) ? 1.0f : g_visionTimer  / 5.0f;
+  if (speedRatio  < 0.0f) speedRatio  = 0.0f;
+  if (visionRatio < 0.0f) visionRatio = 0.0f;
+
+  // 속도 타이머 바 (왼쪽 아래)
+  float barWidth  = 150.0f;
+  float barHeight = 10.0f;
+  float x0 = 20.0f;
+  float y0 = 30.0f;
+
+  glDisable(GL_DEPTH_TEST); // HUD는 깊이 무시
+
+  // 회색 바테두리
+  glColor3f(0.3f, 0.3f, 0.3f);
+  glBegin(GL_QUADS);
+    glVertex2f(x0,           y0);
+    glVertex2f(x0+barWidth,  y0);
+    glVertex2f(x0+barWidth,  y0+barHeight);
+    glVertex2f(x0,           y0+barHeight);
+  glEnd();
+
+  // 속도 남은 시간 바 (예: 노란색 느낌)
+  glColor3f(0.9f, 0.9f, 0.2f);
+  glBegin(GL_QUADS);
+    glVertex2f(x0,                  y0);
+    glVertex2f(x0+barWidth*speedRatio, y0);
+    glVertex2f(x0+barWidth*speedRatio, y0+barHeight);
+    glVertex2f(x0,                  y0+barHeight);
+  glEnd();
+
+  // 시야 타이머 바 (그 위)
+  y0 += 20.0f;
+  glColor3f(0.3f, 0.3f, 0.3f);
+  glBegin(GL_QUADS);
+    glVertex2f(x0,           y0);
+    glVertex2f(x0+barWidth,  y0);
+    glVertex2f(x0+barWidth,  y0+barHeight);
+    glVertex2f(x0,           y0+barHeight);
+  glEnd();
+
+  glColor3f(0.2f, 0.6f, 0.9f);
+  glBegin(GL_QUADS);
+    glVertex2f(x0,                     y0);
+    glVertex2f(x0+barWidth*visionRatio, y0);
+    glVertex2f(x0+barWidth*visionRatio, y0+barHeight);
+    glVertex2f(x0,                     y0+barHeight);
+  glEnd();
+
+  glEnable(GL_DEPTH_TEST);
+
+  // 원래 3D 설정 복구
+  glPopMatrix();
+  glMatrixMode(GL_PROJECTION);
+  glPopMatrix();
+  glMatrixMode(GL_MODELVIEW);
 }
+
 
 int main() {
   WSADATA wsa;

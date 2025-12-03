@@ -16,6 +16,9 @@ public:
 
     Vec3 getMyWorldCenter() const;
 
+    void clearItemAtWorldPos(float x, float z);
+
+
     void draw();
 
 private:

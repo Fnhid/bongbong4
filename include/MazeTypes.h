@@ -55,6 +55,8 @@ struct ServerSnapshot {
   float otherX = 0.0f, otherY = 0.0f, otherZ = 0.0f;
 
   float myVisibility = 15.0f;
+  float mySpeedTimer;   // ✅ 추가
+  float myVisionTimer;  // ✅ 추가
 
 
 };

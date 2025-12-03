@@ -44,3 +44,13 @@ void MazeGame::draw() {
     m_mySphere.draw();
     m_otherSphere.draw();
 }
+
+void MazeGame::clearItemAtWorldPos(float x, float z) {
+    // 서버에서 쓰는 셀 크기와 맞춰야 함
+    const float cellSize = m_tileSize * 5.0f;  // 현재 Board에서 쓰는 값과 동일하게
+
+    int row = static_cast<int>((z / cellSize) + 0.5f);
+    int col = static_cast<int>((x / cellSize) + 0.5f);
+
+    m_board.clearItemAt(row, col);
+}

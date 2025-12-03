@@ -5,6 +5,17 @@ Board::Board()
 {
 }
 
+void Board::clearItemAt(int row, int col) {
+    if (row < 0 || row >= static_cast<int>(m_cells.size())) return;
+    if (m_cells[row].empty() || col < 0 || col >= static_cast<int>(m_cells[row].size())) return;
+
+    int &t = m_cells[row][col].type;
+    if (t == 2 || t == 4) {
+        t = 0;
+    }
+}
+
+
 void Board::setCells(const std::vector<std::vector<MazeCell>>& cells,
                      float tileSize)
 {
