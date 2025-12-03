@@ -2,26 +2,11 @@
 #include <vector>
 #include <unordered_map>
 #include <string>
-#include <random>      
+#include <random>
 
 #include "MazeTypes.h"
 
-struct PlayerState {
-    int         id         = -1;
-    std::string name;
-    int         row        = 0;
-    int         col        = 0;
-
-    float speed      = 1.0f;
-    float visibility = 8.0f;
-    bool  connected  = false;
-
-    float speedTimer  = 0.0f;
-    float visionTimer = 0.0f;
-};
-
 class Server {
-
 private:
   int m_rows  = 0;
   int m_cols  = 0;
@@ -35,22 +20,19 @@ private:
   bool m_gameOver = false;
   int  m_winnerId = -1;
 
+  float m_gameTime = 0.0f;
+
   bool isInside(int r, int c) const;
+  bool canMoveTo(float x, float z, float cellSize) const;
 
   void handleItemIfAny(PlayerState& p);
   void handleGoalIfAny(PlayerState& p);
-
-  // DFS maze generation (��� �Լ�)
-  void carveDFS(int r, int c,
-                std::vector<std::vector<bool>>& visited,
-                std::mt19937& rng);
-  static const int PORT = 12345;
 
 public:
     Server();
 
     void generateMaze(int rows, int cols);
-    int runServer();
+
     int  addPlayer(const std::string& name);
     bool isReady() const;
     void startGame();
@@ -63,4 +45,7 @@ public:
     bool isGameOver() const { return m_gameOver; }
     int  winnerId()  const { return m_winnerId; }
 
+    int getRows() const { return m_rows; }
+    int getCols() const { return m_cols; }
+    const std::vector<std::vector<MazeCell>>& getCells() const { return m_cells; }
 };

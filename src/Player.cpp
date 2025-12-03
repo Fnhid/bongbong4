@@ -1,6 +1,6 @@
 #include "Player.h"
-static constexpr float DEFAULT_VISIBILITY = 8.0f;   // ±âº» Ä«¸Þ¶ó ³ôÀÌ ´À³¦
-static constexpr float DEFAULT_SPEED      = 1.0f;   // ±âº» ¼Óµµ
+static constexpr float DEFAULT_VISIBILITY = 8.0f;   // ï¿½âº» Ä«ï¿½Þ¶ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½
+static constexpr float DEFAULT_SPEED      = 70.0f;   // ï¿½âº» ï¿½Óµï¿½
 
 Player::Player()
     : m_name("")
