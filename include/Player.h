@@ -2,7 +2,7 @@
 
 #include <string>
 
-// °ÝÀÚ ÁÂÇ¥¿ë ÀÛÀº ±¸Á¶Ã¼
+// ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½Ç¥ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½Ã¼
 struct GridPos
 {
     int row;
@@ -18,25 +18,25 @@ public:
     Player();
     explicit Player(const std::string& name);
 
-    // --- ÀÌ¸§ ---
+    // --- ï¿½Ì¸ï¿½ ---
     void setName(const std::string& name);
     const std::string& getName() const;
 
-    // --- °ÝÀÚ À§Ä¡ (row, col) ---
+    // --- ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½Ä¡ (row, col) ---
     void setGridPosition(int row, int col);
     GridPos getGridPosition() const;
     int getRow() const;
     int getCol() const;
 
-    // --- ½Ã¾ß(Ä«¸Þ¶ó ³ôÀÌ °°Àº °³³ä) ---
+    // --- ï¿½Ã¾ï¿½(Ä«ï¿½Þ¶ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½) ---
     void setVisibility(float v);
     float getVisibility() const;
 
-    // --- ÀÌµ¿ ¼Óµµ ---
+    // --- ï¿½Ìµï¿½ ï¿½Óµï¿½ ---
     void setSpeed(float s);
     float getSpeed() const;
 
-    // ¾ÆÀÌÅÛ È¿°ú°¡ ³¡³µÀ» ¶§ ±âº»°ªÀ¸·Î µÇµ¹¸± ¶§ »ç¿ë
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ È¿ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ ï¿½âº»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½Çµï¿½ï¿½ï¿½ ï¿½ï¿½ ï¿½ï¿½ï¿½
     void resetStatus();
 
 private:
@@ -46,7 +46,7 @@ private:
     float m_defaultVisibility;
     float m_defaultSpeed;
 
-    float m_visibility;   // ÇöÀç ½Ã¾ß
-    float m_speed;        // ÇöÀç ¼Óµµ
+    float m_visibility;   // ï¿½ï¿½ï¿½ï¿½ ï¿½Ã¾ï¿½
+    float m_speed;        // ï¿½ï¿½ï¿½ï¿½ ï¿½Óµï¿½
 };
 #pragma once

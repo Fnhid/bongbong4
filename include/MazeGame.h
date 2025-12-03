@@ -1,4 +1,4 @@
-﻿// MazeGame.h
+// MazeGame.h
 #pragma once
 
 #include <vector>
@@ -16,9 +16,12 @@ public:
 
     void setMyGridPosition(int row, int col);
     void setOtherGridPosition(int row, int col);
-
+    
     // 서버 스냅샷을 그대로 반영
     void applySnapshot(const ServerSnapshot& snap, int myPlayerId);
+
+    void tryMoveMyPlayer(int dRow, int dCol);
+
 
     void draw() const;
 
@@ -31,6 +34,7 @@ public:
 
 private:
     Board  m_board;
+    
     Sphere m_mySphere;
     Sphere m_otherSphere;
 
@@ -39,5 +43,14 @@ private:
     int   m_myRow, m_myCol;
     int   m_otherRow, m_otherCol;
 
+    float m_originX = -5.0f;
+    float m_originY = -5.0f;
+
+    void gridToWorldCenter(int row, int col, float& x, float& y) const;
+
+    bool canMove(int dRow, int dCol) const;
+
     Vec3 gridToWorld(int row, int col) const;
+
+    Vec3 gridToWorldCenter() const;
 };
