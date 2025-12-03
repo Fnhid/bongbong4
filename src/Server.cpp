@@ -74,8 +74,11 @@ void Server::carveDFS(int r, int c, std::vector<std::vector<bool>>& visited,
 }
 
 void Server::generateMaze(int rows, int cols) {
+  //0.크기 저장
   m_rows = rows;
   m_cols = cols;
+
+  //1.전체그리드 초기화(모든격자생성/ 다 막힌상태)
   m_cells.clear();
   m_cells.resize(rows);
 
@@ -86,22 +89,49 @@ void Server::generateMaze(int rows, int cols) {
     }
   }
 
+  // 🔧 디버그용: 벽 없는 평지로 테스트하고 싶으면 이 플래그를 true로
+  const bool DEBUG_FLAT_MAZE = false;
+  if (DEBUG_FLAT_MAZE) {
+      // 모든 칸의 벽을 다 없애버림 → 어떤 방향으로도 이동 가능 (맵 범위만 체크)
+      for (int r = 0; r < rows; ++r) {
+          for (int c = 0; c < cols; ++c) {
+              MazeCell& cell = m_cells[r][c];
+              cell.wallUp    = false;
+              cell.wallDown  = false;
+              cell.wallLeft  = false;
+              cell.wallRight = false;
+              // type은 0(일반 바닥)으로 둠
+          }
+      }
+
+      // goal, 아이템만 간단히 배치
+      m_goalRow = rows - 1;
+      m_goalCol = cols - 1;
+      m_cells[m_goalRow][m_goalCol].type = 3;  // goal
+
+      m_gameOver = false;
+      m_winnerId = -1;
+
+      std::cout << "[Server] Flat maze generated: " << rows << "x" << cols << "\n";
+      return;  // 여기서 종료. 아래 DFS 미로 생성은 건너뜀
+  }
+  //2.DFS를 위한 방문 배열
   std::vector<std::vector<bool>> visited(rows, std::vector<bool>(cols, false));
 
-  // RNG
+  // 3.랜덤시드
   auto seed = static_cast<unsigned int>(
       std::chrono::steady_clock::now().time_since_epoch().count());
   std::mt19937 rng(seed);
 
-  // (0,0)에서 DFS 시작
+  // 4.(0,0)에서 DFS 시작
   carveDFS(0, 0, visited, rng);
 
-  // goal = 오른쪽 아래
+  // 5.goal = 오른쪽 아래
   m_goalRow = rows - 1;
   m_goalCol = cols - 1;
   m_cells[m_goalRow][m_goalCol].type = 3;  // goal
 
-  // 랜덤 speed 아이템
+  // 6.랜덤 speed 아이템
   std::uniform_int_distribution<int> distR(0, rows - 1);
   std::uniform_int_distribution<int> distC(0, cols - 1);
 
@@ -112,14 +142,14 @@ void Server::generateMaze(int rows, int cols) {
     m_cells[rr][cc].type = 2;
   }
 
-  // 랜덤 vision 아이템
+  // 7.랜덤 vision 아이템
   for (int i = 0; i < 4; ++i) {
     int rr = distR(rng);
     int cc = distC(rng);
     if ((rr == 0 && cc == 0) || (rr == m_goalRow && cc == m_goalCol)) continue;
     m_cells[rr][cc].type = 4;
   }
-
+//8.게임 상태 초기호ㅏ
   m_gameOver = false;
   m_winnerId = -1;
 
@@ -252,6 +282,9 @@ void Server::handleMoveRequest(int playerId, Direction dir) {
       newCol = p.col - 1;
       break;
     case Direction::Right:
+      std::cout << "[Debug] P" << playerId
+            << " at (" << p.row << "," << p.col << ") wallRight="
+            << cell.wallRight << "\n";
       if (cell.wallRight) return;
       newCol = p.col + 1;
       break;

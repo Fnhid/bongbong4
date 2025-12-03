@@ -82,7 +82,7 @@ int Server::runServer() {
 
         // ✅ 2명 모두 접속 시 게임 시작
         if (num_clients == 2 && !game_started) {
-          generateMaze(100, 100);
+          generateMaze(20, 20); // 100,100인데 테스트용으로 줄였음
           startGame();
           game_started = true;
           std::cout << "[Server] Both players connected. Game started!\n";
@@ -121,16 +121,28 @@ int Server::runServer() {
           } else if (msg.find("INIT") == 0) {
             // INIT: 미로 데이터 전송
             ServerSnapshot snap = getSnapshotFor(i);
+            
+            int rows = static_cast<int>(snap.cells.size());
+            int cols = rows > 0 ? static_cast<int>(snap.cells[0].size()) : 0;
 
-            std::string maze_str = "MAZE";
-            for (auto& row : snap.cells) {
-              for (auto& cell : row) {
+            //패킷 포멧
+            std::string maze_str = "MAZE " + std::to_string(rows) + " " + std::to_string(cols);
+
+            for (int r = 0; r < rows; ++r) {
+              for (int c = 0; c < cols; ++c) {
+                const MazeCell& cell = snap.cells[r][c];
+
                 maze_str += " " + std::to_string(cell.type);
+                maze_str += " " + std::to_string(cell.wallUp    ? 1 : 0);
+                maze_str += " " + std::to_string(cell.wallDown  ? 1 : 0);
+                maze_str += " " + std::to_string(cell.wallLeft  ? 1 : 0);
+                maze_str += " " + std::to_string(cell.wallRight ? 1 : 0);
               }
             }
 
-            send(client_fds[i], maze_str.c_str(), (int)maze_str.size(), 0);
-            std::cout << "[Server] Sent maze to P" << i << "\n";
+    send(client_fds[i], maze_str.c_str(), (int)maze_str.size(), 0);
+    std::cout << "[Server] Sent maze to P" << i << "\n";
+    continue;
           }
 
           // 위치 스냅샷 전송
@@ -142,6 +154,7 @@ int Server::runServer() {
 
           send(client_fds[i], snap_str.c_str(), (int)snap_str.size(), 0);
           std::cout << "[Server] Sent to P" << i << ": " << snap_str << "\n";
+          continue;
         }
       }
 

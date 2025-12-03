@@ -15,11 +15,20 @@ public:
 
     void draw() const;
 
+    int rows() const {return m_rows;}
+    int cols() const {return m_cols;}
+    float tileSize() const { return m_tileSize; }
+
+    const MazeCell& cellAt(int r, int c) const;
+
 private:
     std::vector<std::vector<MazeCell>> m_cells;
     float m_tileSize;
 
     void drawCell(int row, int col, const MazeCell& cell) const;
+
+    int m_rows;
+    int m_cols;
 };
 
 #endif

@@ -12,6 +12,10 @@ void Board::setCells(const std::vector<std::vector<MazeCell>>& cells,
     m_tileSize = tileSize;
 }
 
+const MazeCell& Board::cellAt(int r, int c) const{
+    return m_cells[r][c];
+}
+
 void Board::drawCell(int row, int col, const MazeCell& cell) const
 {
     float x = col * m_tileSize;
@@ -19,10 +23,10 @@ void Board::drawCell(int row, int col, const MazeCell& cell) const
     float y = 0.0f;
 
     float w = m_tileSize;
-    float h = 1.0f;       // º® ³ôÀÌ
-    float t = 0.05f * w;  // º® µÎ²²
+    float h = 1.0f;       // ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½
+    float t = 0.05f * w;  // ï¿½ï¿½ ï¿½Î²ï¿½
 
-    // ¹Ù´Ú
+    // ï¿½Ù´ï¿½
     glColor3f(0.2f, 0.2f, 0.2f);
     glBegin(GL_QUADS);
     glVertex3f(x,      y,      z);
@@ -33,7 +37,7 @@ void Board::drawCell(int row, int col, const MazeCell& cell) const
 
     glColor3f(0.6f, 0.6f, 0.6f);
 
-    // À§ÂÊ º® (z ¹æÇâ)
+    // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ (z ï¿½ï¿½ï¿½ï¿½)
     if (cell.wallUp) {
         glBegin(GL_QUADS);
         glVertex3f(x,      y,        z);
@@ -43,7 +47,7 @@ void Board::drawCell(int row, int col, const MazeCell& cell) const
         glEnd();
     }
 
-    // ¾Æ·¡ÂÊ º®
+    // ï¿½Æ·ï¿½ï¿½ï¿½ ï¿½ï¿½
     if (cell.wallDown) {
         float zz = z + w;
         glBegin(GL_QUADS);
@@ -54,7 +58,7 @@ void Board::drawCell(int row, int col, const MazeCell& cell) const
         glEnd();
     }
 
-    // ¿ÞÂÊ º®
+    // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½
     if (cell.wallLeft) {
         glBegin(GL_QUADS);
         glVertex3f(x,      y,      z);
@@ -64,7 +68,7 @@ void Board::drawCell(int row, int col, const MazeCell& cell) const
         glEnd();
     }
 
-    // ¿À¸¥ÂÊ º®
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½
     if (cell.wallRight) {
         float xx = x + w;
         glBegin(GL_QUADS);
@@ -75,7 +79,7 @@ void Board::drawCell(int row, int col, const MazeCell& cell) const
         glEnd();
     }
 
-    // ¾ÆÀÌÅÛ / goal Ç¥½Ã
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ / goal Ç¥ï¿½ï¿½
     if (cell.type == 2 || cell.type == 4 || cell.type == 3) {
         float m = w * 0.25f;
         float yy = y + 0.02f;
