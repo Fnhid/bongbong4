@@ -1,60 +1,56 @@
-#include <cmath>
-
 #include "Sphere.h"
 
-Sphere::Sphere(float radius) : m_pos(0.0f, 0.0f, 0.0f), m_radius(radius) {}
-
-void Sphere::setPosition(float x, float y, float z) {
-  m_pos.x = x;
-  m_pos.y = y;
-  m_pos.z = z;
+Sphere::Sphere()
+    : m_x(0), m_y(0), m_z(0)
+    , m_r(1), m_g(0), m_b(0)
+    , m_radius(0.5f)
+{
 }
 
-void Sphere::setPosition(const Vec3& p) { m_pos = p; }
+void Sphere::setPosition(float x, float y, float z) {
+    m_x = x;
+    m_y = y;
+    m_z = z;
+}
 
-Vec3 Sphere::getPosition() const { return m_pos; }
+void Sphere::setColor(float r, float g, float b) {
+    m_r = r;
+    m_g = g;
+    m_b = b;
+}
+
+void Sphere::setRadius(float radius) {
+    m_radius = radius;
+}
 
 void Sphere::draw() const {
-  glPushMatrix();
-  glTranslatef(m_pos.x, m_pos.y, m_pos.z);
+    glPushMatrix();
+    glTranslatef(m_x, m_y, m_z);
+    glColor3f(m_r, m_g, m_b);
 
-  glColor3f(0.2f, 0.4f, 1.0f);  // �÷��̾� ��
+    const int slices = 16;
+    const int stacks = 16;
 
-  constexpr float PI = 3.14159265358979323846f;
+    for (int i = 0; i < stacks; ++i) {
+        float lat0 = M_PI * (-0.5f + (float)i / stacks);
+        float z0 = m_radius * std::sin(lat0);
+        float zr0 = m_radius * std::cos(lat0);
 
-  const int slices = 24;  // �浵 ����
-  const int stacks = 24;  // ���� ����
+        float lat1 = M_PI * (-0.5f + (float)(i + 1) / stacks);
+        float z1 = m_radius * std::sin(lat1);
+        float zr1 = m_radius * std::cos(lat1);
 
-  for (int i = 0; i < stacks; ++i) {
-    float phi1 = PI * (-0.5f + static_cast<float>(i) / stacks);
-    float phi2 = PI * (-0.5f + static_cast<float>(i + 1) / stacks);
+        glBegin(GL_QUAD_STRIP);
+        for (int j = 0; j <= slices; ++j) {
+            float lng = 2 * M_PI * (float)j / slices;
+            float x = std::cos(lng);
+            float y = std::sin(lng);
 
-    float y1 = m_radius * std::sinf(phi1);
-    float y2 = m_radius * std::sinf(phi2);
-
-    float r1 = m_radius * std::cosf(phi1);
-    float r2 = m_radius * std::cosf(phi2);
-
-    glBegin(GL_TRIANGLE_STRIP);
-    for (int j = 0; j <= slices; ++j) {
-      float theta = 2.0f * PI * static_cast<float>(j) / slices;
-      float ct = std::cosf(theta);
-      float st = std::sinf(theta);
-
-      // ���� ��
-      float x1 = r1 * ct;
-      float z1 = r1 * st;
-      glNormal3f(x1 / m_radius, y1 / m_radius, z1 / m_radius);
-      glVertex3f(x1, y1, z1);
-
-      // �Ʒ��� ��
-      float x2 = r2 * ct;
-      float z2 = r2 * st;
-      glNormal3f(x2 / m_radius, y2 / m_radius, z2 / m_radius);
-      glVertex3f(x2, y2, z2);
+            glVertex3f(x * zr0, y * zr0, z0);
+            glVertex3f(x * zr1, y * zr1, z1);
+        }
+        glEnd();
     }
-    glEnd();
-  }
 
-  glPopMatrix();
+    glPopMatrix();
 }

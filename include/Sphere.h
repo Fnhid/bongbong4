@@ -1,18 +1,23 @@
 #pragma once
 #include <glad/glad.h>
-#include "Vec3.h"
+#include <cmath>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 class Sphere {
 public:
-    Sphere(float radius = 0.3f);
+    Sphere();
 
     void setPosition(float x, float y, float z);
-    void setPosition(const Vec3& p);
-    Vec3 getPosition() const;
+    void setColor(float r, float g, float b);
+    void setRadius(float radius);
 
     void draw() const;
 
 private:
-    Vec3  m_pos;
+    float m_x, m_y, m_z;
+    float m_r, m_g, m_b;
     float m_radius;
 };
