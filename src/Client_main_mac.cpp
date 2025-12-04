@@ -182,7 +182,7 @@ void parseSnapshot(const char* buf) {
         activeIds.push_back(id);
       }
     }
-
+	const float CELL_SIZE = 5.0f;
     // ===== 아이템 픽업 감지 =====
     for (int prevId : g_prevActiveIds) {
         bool stillActive = false;
@@ -195,12 +195,25 @@ void parseSnapshot(const char* buf) {
         if (!stillActive) {
             auto it = g_items.find(prevId);
             if (it != g_items.end()) {
-                if (it->second.type == 4) {  // Vision
-                    std::cout << "[Client] Vision item " << prevId << " picked!\n";
-                    onVisionItemPicked();
-                } else if (it->second.type == 2) {  // Speed
-                    std::cout << "[Client] Speed item " << prevId << " picked!\n";
-                    onSpeedItemPicked();
+				const Item& item = it->second;
+                float itemWorldX = (item.col + 0.5f) * CELL_SIZE;
+                float itemWorldZ = (item.row + 0.5f) * CELL_SIZE;
+
+				float distMe = std::sqrt((myX - itemWorldX) * (myX - itemWorldX) +
+                                         (myZ - itemWorldZ) * (myZ - itemWorldZ));
+                float distOther = std::sqrt((otX - itemWorldX) * (otX - itemWorldX) +
+                                            (otZ - itemWorldZ) * (otZ - itemWorldZ));
+                 if (distMe < distOther) {
+                    if (item.type == 4) {  // Vision
+                        std::cout << "[Client] Vision item " << prevId << " picked by ME\n";
+                        onVisionItemPicked();
+                    } else if (item.type == 2) {  // Speed
+                        std::cout << "[Client] Speed item " << prevId << " picked by ME\n";
+                        onSpeedItemPicked();
+                    }
+                } else {
+                    std::cout << "[Client] Item " << prevId << " picked by OTHER (dist: me="
+                              << distMe << " other=" << distOther << ")\n";
                 }
             }
         }
