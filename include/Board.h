@@ -7,6 +7,12 @@
 #include "MazeTypes.h"
 
 class Board {
+private:
+    std::vector<std::vector<MazeCell>> m_cells;
+    float m_tileSize;
+
+    void drawCube(float x, float y, float z, float w, float h, float d) const;
+
 public:
     Board();
 
@@ -15,11 +21,6 @@ public:
 
     void draw() const;
 
-private:
-    std::vector<std::vector<MazeCell>> m_cells;
-    float m_tileSize;
-
-    void drawCell(int row, int col, const MazeCell& cell) const;
 };
 
 #endif

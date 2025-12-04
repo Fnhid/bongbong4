@@ -17,6 +17,7 @@
 #include <string>
 #include <sstream>
 #include <vector>
+#include <map>
 
 #include "MazeGame.h"
 #include "MazeTypes.h"
@@ -27,18 +28,58 @@ int g_sock = -1;
 int g_myId = 0;
 int g_width = 800;
 int g_height = 600;
-float g_cameraHeight = 15.0f;
+std::map<int, Item> g_items;
 MazeGame g_game;
 bool g_gameOver = false;
 
 // 키 상태
 bool g_keyStates[4] = {false, false, false, false};
 enum KeyIndex { KEY_W = 0, KEY_A = 1, KEY_S = 2, KEY_D = 3 };
-float g_myVisibility = 15.0f;
 
+// 카메라 설정
+float g_myVisibility = 5.0f;
+float g_gameStartTime = 0.0f;
+const float CAMERA_INITIAL_HEIGHT = 10.0f;      // 초기 카메라 높이
+const float CAMERA_ZOOM_OUT_RATE = 0.1f;        // 초당 높이 증가량 (조절 가능!)
+const float CAMERA_MAX_HEIGHT = 40.0f;          // 최대 카메라 높이
+const float CAMERA_VISIBILITY_MULTIPLIER = 0.3f; // visibility 보너스 배율
 // ====== 서버 메시지 파싱 ======
 void parseSnapshot(const char* buf) {
   std::string msg(buf);
+
+  std::cout << "[Client] Received: " << msg.substr(0, 50) << "...\n";
+  if (msg.rfind("GAMEOVER", 0) == 0) {
+    std::stringstream ss(msg);
+    std::string header;
+    int winnerId;
+    ss >> header >> winnerId;
+
+    g_gameOver = true;
+    std::cout << "\n========================================\n";
+    std::cout << "         GAME OVER!\n";
+    std::cout << "         Winner: Player " << winnerId << "\n";
+    std::cout << "========================================\n";
+    return;
+  }
+
+  if (msg.rfind("ITEMS", 0) == 0) {
+    std::stringstream ss(msg);
+    std::string header;
+    int count;
+    ss >> header >> count;
+ std::cout << "[Client] ===== ITEMS packet: count=" << count << " =====\n";
+    for (int i = 0; i < count; ++i) {
+      int id, row, col, type;
+      if (ss >> id >> row >> col >> type) {
+        g_items[id] = {id, row, col, type, true};
+        g_game.addItem(id, row, col, type);
+std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
+                  << " type=" << type << "\n";
+      }
+    }
+    std::cout << "[Client] Loaded " << count << " items\n";
+    return;
+  }
 
   // MAZE 패킷 처리
   if (msg.rfind("MAZE", 0) == 0) {
@@ -79,21 +120,58 @@ void parseSnapshot(const char* buf) {
       }
     }
 
-    g_game.setMaze(cells, 1.0f);
+    g_game.setMaze(cells, 5.0f);
     std::cout << "[Client] Maze parsed & applied ("
               << rows << "x" << cols << ")\n";
     return;
   }
 
-
   // SNAP 패킷 파싱
-  float myX, myY, myZ, otX, otY, otZ, myVis;
-  if (sscanf(buf, "SNAP %f %f %f %f %f %f",
-             &myX, &myY, &myZ, &otX, &otY, &otZ) == 6) {
+  if (msg.rfind("SNAP", 0) == 0) {
+    std::stringstream ss(msg);
+    std::string header;
+    float myX, myY, myZ, otX, otY, otZ, myVis;
+    int activeCount;
+
+    ss >> header >> myX >> myY >> myZ >> otX >> otY >> otZ >> myVis >> activeCount;
+
     g_game.setMyPosition(myX, myY, myZ);
     g_game.setOtherPosition(otX, otY, otZ);
     g_myVisibility = myVis;
+
+    // 활성 아이템 ID 수집
+    std::vector<int> activeIds;
+    for (int i = 0; i < activeCount; ++i) {
+      int id;
+      if (ss >> id) {
+        activeIds.push_back(id);
+      }
+    }
+ static int snapCount = 0;
+    if (snapCount % 60 == 0) {  // 1초마다
+      std::cout << "[Client] SNAP: activeCount=" << activeCount
+                << " activeIds=[";
+      for (int id : activeIds) std::cout << id << " ";
+      std::cout << "]\n";
+    }
+    snapCount++;
+    // MazeGame에 동기화
+    g_game.updateItemStates(activeIds);
+
+    // g_items도 동기화
+    for (auto& kv : g_items) {
+      kv.second.active = false;
+    }
+    for (int id : activeIds) {
+      auto it = g_items.find(id);
+      if (it != g_items.end()) {
+        it->second.active = true;
+      }
+    }
+    return;
   }
+
+  std::cout << "[Client] Unknown packet: " << msg.substr(0, 20) << "\n";
 }
 
 // ===== OpenGL 콜백 =====
@@ -167,7 +245,8 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action,
 
   bool pressed = (action == GLFW_PRESS || action == GLFW_REPEAT);
   bool released = (action == GLFW_RELEASE);
-   if (key == GLFW_KEY_W) {
+
+  if (key == GLFW_KEY_W) {
     if (pressed) g_keyStates[KEY_W] = true;
     if (released) g_keyStates[KEY_W] = false;
   } else if (key == GLFW_KEY_A) {
@@ -212,6 +291,11 @@ void receiveFromServer() {
     if (errno != EAGAIN && errno != EWOULDBLOCK) {
       std::cout << "[Client] recv error: " << errno << "\n";
     }
+    else if (len == 0) {
+      // 서버가 연결을 정상 종료
+      std::cout << "[Client] Server closed connection\n";
+      g_gameOver = true;
+    }
   }
 }
 
@@ -254,8 +338,18 @@ void render() {
   glLoadIdentity();
 
   Vec3 c = g_game.getMyWorldCenter();
-  float cameraHeight = 15.0f + g_myVisibility * 1.5f;
-myLookAt(
+  float elapsedTime = glfwGetTime() - g_gameStartTime;
+  float timeBonusHeight = elapsedTime * CAMERA_ZOOM_OUT_RATE;
+  float visibilityBonus = (g_myVisibility - 15.0f) * CAMERA_VISIBILITY_MULTIPLIER;
+
+  float cameraHeight = CAMERA_INITIAL_HEIGHT + timeBonusHeight + visibilityBonus;
+
+  // 최대 높이 제한
+  if (cameraHeight > CAMERA_MAX_HEIGHT) {
+    cameraHeight = CAMERA_MAX_HEIGHT;
+  }
+
+  myLookAt(
     c.x,
     cameraHeight,
     c.z,
@@ -321,7 +415,7 @@ int main() {
   std::string initCmd = "INIT";
   send(g_sock, initCmd.c_str(), initCmd.size(), 0);
 
-  // 미로 수신 (blocking)
+  // MAZE 수신
   {
     char buf[65536];
     ssize_t len = recv(g_sock, buf, sizeof(buf) - 1, 0);
@@ -329,7 +423,21 @@ int main() {
       buf[len] = 0;
       parseSnapshot(buf);
     } else {
-      std::cout << "[Client] INIT recv failed\n";
+      std::cout << "[Client] MAZE recv failed\n";
+      close(g_sock);
+      return -1;
+    }
+  }
+
+  // ITEMS 수신
+  {
+    char buf[65536];
+    ssize_t len = recv(g_sock, buf, sizeof(buf) - 1, 0);
+    if (len > 0) {
+      buf[len] = 0;
+      parseSnapshot(buf);
+    } else {
+      std::cout << "[Client] ITEMS recv failed\n";
       close(g_sock);
       return -1;
     }
@@ -338,7 +446,7 @@ int main() {
   // non-blocking 설정
   int flags = fcntl(g_sock, F_GETFL, 0);
   fcntl(g_sock, F_SETFL, flags | O_NONBLOCK);
-
+  g_gameStartTime = glfwGetTime();
   // 메인 루프
   double lastInputTime = glfwGetTime();
   double lastReceiveTime = glfwGetTime();

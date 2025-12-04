@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <map>
 
 #include "MazeGame.h"
 #include "MazeTypes.h"
@@ -21,16 +22,60 @@ SOCKET g_sock = INVALID_SOCKET;
 int g_myId = 0;
 int g_width = 800;
 int g_height = 600;
+std::map<int, Item> g_items;
 MazeGame g_game;
 bool g_gameOver = false;
 
+// 키 상태
 bool g_keyStates[4] = {false, false, false, false};
 enum KeyIndex { KEY_W = 0, KEY_A = 1, KEY_S = 2, KEY_D = 3 };
-float g_myVisibility = 15.0f;
 
+// 카메라 설정
+float g_myVisibility = 15.0f;
+float g_gameStartTime = 0.0f;
+const float CAMERA_INITIAL_HEIGHT = 10.0f;
+const float CAMERA_ZOOM_OUT_RATE = 0.1f;
+const float CAMERA_MAX_HEIGHT = 40.0f;
+const float CAMERA_VISIBILITY_MULTIPLIER = 0.3f;
+
+// ====== 서버 메시지 파싱 ======
 void parseSnapshot(const char* buf) {
   std::string msg(buf);
 
+  // GAMEOVER 패킷 처리
+  if (msg.rfind("GAMEOVER", 0) == 0) {
+    std::stringstream ss(msg);
+    std::string header;
+    int winnerId;
+    ss >> header >> winnerId;
+
+    g_gameOver = true;
+    std::cout << "\n========================================\n";
+    std::cout << "         GAME OVER!\n";
+    std::cout << "         Winner: Player " << winnerId << "\n";
+    std::cout << "========================================\n";
+    return;
+  }
+
+  // ITEMS 패킷 처리
+  if (msg.rfind("ITEMS", 0) == 0) {
+    std::stringstream ss(msg);
+    std::string header;
+    int count;
+    ss >> header >> count;
+
+    for (int i = 0; i < count; ++i) {
+      int id, row, col, type;
+      if (ss >> id >> row >> col >> type) {
+        g_items[id] = {id, row, col, type, true};
+        g_game.addItem(id, row, col, type);
+      }
+    }
+    std::cout << "[Client] Loaded " << count << " items\n";
+    return;
+  }
+
+  // MAZE 패킷 처리
   if (msg.rfind("MAZE", 0) == 0) {
     std::stringstream ss(msg);
 
@@ -44,7 +89,7 @@ void parseSnapshot(const char* buf) {
     }
 
     if (rows <= 0 || cols <= 0) {
-      std::cout << "[Client] MAZE invalid size\n";
+      std::cout << "[Client] MAZE invalid size: " << rows << "x" << cols << "\n";
       return;
     }
 
@@ -68,20 +113,53 @@ void parseSnapshot(const char* buf) {
       }
     }
 
-    g_game.setMaze(cells, 1.0f);
-    std::cout << "[Client] Maze parsed & applied\n";
+    g_game.setMaze(cells, 5.0f);
+    std::cout << "[Client] Maze parsed & applied (" << rows << "x" << cols << ")\n";
     return;
   }
 
-  float myX, myY, myZ, otX, otY, otZ, myVis;
-  if (sscanf_s(buf, "SNAP %f %f %f %f %f %f",
-             &myX, &myY, &myZ, &otX, &otY, &otZ) == 6) {
+  // SNAP 패킷 파싱
+  if (msg.rfind("SNAP", 0) == 0) {
+    std::stringstream ss(msg);
+    std::string header;
+    float myX, myY, myZ, otX, otY, otZ, myVis;
+    int activeCount;
+
+    ss >> header >> myX >> myY >> myZ >> otX >> otY >> otZ >> myVis >> activeCount;
+
     g_game.setMyPosition(myX, myY, myZ);
     g_game.setOtherPosition(otX, otY, otZ);
     g_myVisibility = myVis;
+
+    // 활성 아이템 ID 수집
+    std::vector<int> activeIds;
+    for (int i = 0; i < activeCount; ++i) {
+      int id;
+      if (ss >> id) {
+        activeIds.push_back(id);
+      }
+    }
+
+    // MazeGame에 동기화
+    g_game.updateItemStates(activeIds);
+
+    // g_items도 동기화
+    for (auto& kv : g_items) {
+      kv.second.active = false;
+    }
+    for (int id : activeIds) {
+      auto it = g_items.find(id);
+      if (it != g_items.end()) {
+        it->second.active = true;
+      }
+    }
+    return;
   }
+
+  std::cout << "[Client] Unknown packet: " << msg.substr(0, 20) << "\n";
 }
 
+// ===== OpenGL 콜백 =====
 void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
   g_width = width;
   g_height = (height == 0 ? 1 : height);
@@ -130,18 +208,18 @@ void myLookAt(float eyeX, float eyeY, float eyeZ, float centerX, float centerY,
   float uz = sx * fy - sy * fx;
 
   float m[16] = {
-    sx, ux, -fx, 0,
-    sy, uy, -fy, 0,
-    sz, uz, -fz, 0,
-    0, 0, 0, 1
+    sx, ux, -fx, 0.0f,
+    sy, uy, -fy, 0.0f,
+    sz, uz, -fz, 0.0f,
+    0.0f, 0.0f, 0.0f, 1.0f
   };
 
   glMultMatrixf(m);
   glTranslatef(-eyeX, -eyeY, -eyeZ);
 }
 
-void key_callback(GLFWwindow* window, int key, int scancode, int action,
-                  int mods) {
+// ===== 키 콜백 =====
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods) {
   if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
     glfwSetWindowShouldClose(window, GLFW_TRUE);
     return;
@@ -167,6 +245,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action,
   }
 }
 
+// ===== 서버 통신 함수 =====
 void sendInputToServer() {
   std::string cmd;
 
@@ -192,14 +271,20 @@ void receiveFromServer() {
   if (len > 0) {
     buf[len] = 0;
     parseSnapshot(buf);
+  } else if (len == 0) {
+    // 서버가 연결을 정상 종료
+    std::cout << "[Client] Server closed connection\n";
+    g_gameOver = true;
   } else if (len == SOCKET_ERROR) {
     int err = WSAGetLastError();
     if (err != WSAEWOULDBLOCK) {
-      std::cout << "[Client] recv error: " << err << "\n";
+      std::cout << "[Client] Connection lost (error: " << err << ")\n";
+      g_gameOver = true;
     }
   }
 }
 
+// ===== GLFW + GLAD 초기화 =====
 bool initGLFW_GLAD(GLFWwindow*& window) {
   if (!glfwInit()) return false;
 
@@ -230,6 +315,7 @@ bool initGLFW_GLAD(GLFWwindow*& window) {
   return true;
 }
 
+// ===== 렌더링 =====
 void render() {
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -237,19 +323,37 @@ void render() {
   glLoadIdentity();
 
   Vec3 c = g_game.getMyWorldCenter();
-  float cameraHeight = g_myVisibility * 1.5f;
+
+  // 시간 기반 카메라 높이 계산
+  float elapsedTime = (float)glfwGetTime() - g_gameStartTime;
+  float timeBonusHeight = elapsedTime * CAMERA_ZOOM_OUT_RATE;
+  float visibilityBonus = (g_myVisibility - 15.0f) * CAMERA_VISIBILITY_MULTIPLIER;
+
+  float cameraHeight = CAMERA_INITIAL_HEIGHT + timeBonusHeight + visibilityBonus;
+
+  if (cameraHeight > CAMERA_MAX_HEIGHT) {
+    cameraHeight = CAMERA_MAX_HEIGHT;
+  }
+
+  // 완전한 탑뷰
   myLookAt(
-    c.x,
-    cameraHeight,
-    c.z,
-    c.x, 0.0f, c.z,
-    0.0f, 0.0f, -1.0f
+    c.x,              // 카메라 X (플레이어 위)
+    cameraHeight,     // 카메라 높이
+    c.z,              // 카메라 Z (플레이어 위)
+    c.x,              // 바라보는 지점 X
+    0.0f,             // 바라보는 지점 Y
+    c.z,              // 바라보는 지점 Z
+    0.0f, 0.0f, -1.0f // up 벡터
   );
 
   g_game.draw();
 }
 
+// =========================
+//         MAIN
+// =========================
 int main() {
+  // Winsock 초기화
   WSADATA wsa;
   if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
     std::cerr << "WSAStartup failed\n";
@@ -287,7 +391,7 @@ int main() {
 
   g_sock = socket(AF_INET, SOCK_STREAM, 0);
   if (g_sock == INVALID_SOCKET) {
-    std::cerr << "[Client] socket() failed.\n";
+    std::cerr << "[Client] Socket creation failed\n";
     WSACleanup();
     return -1;
   }
@@ -306,9 +410,11 @@ int main() {
 
   std::cout << "[Client] Connected to server\n";
 
+  // INIT 전송
   std::string initCmd = "INIT";
   send(g_sock, initCmd.c_str(), (int)initCmd.size(), 0);
 
+  // MAZE 수신
   {
     char buf[65536];
     int len = recv(g_sock, buf, sizeof(buf) - 1, 0);
@@ -316,16 +422,36 @@ int main() {
       buf[len] = 0;
       parseSnapshot(buf);
     } else {
-      std::cout << "[Client] INIT recv failed\n";
+      std::cout << "[Client] MAZE recv failed\n";
       closesocket(g_sock);
       WSACleanup();
       return -1;
     }
   }
 
+  // ITEMS 수신
+  {
+    char buf[65536];
+    int len = recv(g_sock, buf, sizeof(buf) - 1, 0);
+    if (len > 0) {
+      buf[len] = 0;
+      parseSnapshot(buf);
+    } else {
+      std::cout << "[Client] ITEMS recv failed\n";
+      closesocket(g_sock);
+      WSACleanup();
+      return -1;
+    }
+  }
+
+  // non-blocking 설정
   u_long mode = 1;
   ioctlsocket(g_sock, FIONBIO, &mode);
 
+  // 게임 시작 시간 기록
+  g_gameStartTime = (float)glfwGetTime();
+
+  // 메인 루프
   double lastInputTime = glfwGetTime();
   double lastReceiveTime = glfwGetTime();
   const double INPUT_INTERVAL = 0.05;
@@ -349,7 +475,6 @@ int main() {
     glfwPollEvents();
   }
 
-  g_gameOver = true;
   closesocket(g_sock);
   WSACleanup();
   glfwTerminate();

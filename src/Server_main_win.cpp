@@ -25,7 +25,12 @@ void broadcastGameState(Server& server, SOCKET* client_fds, int num_clients) {
                            std::to_string(snap.otherX) + " " +
                            std::to_string(snap.otherY) + " " +
                            std::to_string(snap.otherZ) + " " +
-                           std::to_string(snap.myVisibility);
+                           std::to_string(snap.myVisibility) + " " +
+                           std::to_string(snap.activeItemIds.size());
+
+    for (int id : snap.activeItemIds) {
+      snap_str += " " + std::to_string(id);
+    }
 
     int sent = send(client_fds[i], snap_str.c_str(), (int)snap_str.size(), 0);
     if (sent <= 0) {
@@ -147,6 +152,20 @@ int main() {
 
             send(client_fds[i], maze_str.c_str(), (int)maze_str.size(), 0);
             std::cout << "[Server] Sent maze to P" << i << "\n";
+
+            // ITEMS 패킷 전송
+            const auto& items = server.getItems();
+            std::string item_str = "ITEMS " + std::to_string(items.size());
+            for (const auto& item : items) {
+              if (item.active) {
+                item_str += " " + std::to_string(item.id) + " " +
+                            std::to_string(item.row) + " " +
+                            std::to_string(item.col) + " " +
+                            std::to_string(item.type);
+              }
+            }
+            send(client_fds[i], item_str.c_str(), (int)item_str.size(), 0);
+            std::cout << "[Server] Sent maze + items to P" << i << "\n";
             continue;
           }
 
@@ -176,6 +195,17 @@ int main() {
 
       if (server.isGameOver()) {
         std::cout << "[Server] Game over. Winner: Player " << server.winnerId() << "\n";
+
+        // GAMEOVER 메시지 전송
+        std::string gameOverMsg = "GAMEOVER " + std::to_string(server.winnerId());
+        for (int i = 0; i < num_clients; ++i) {
+          if (client_fds[i] != INVALID_SOCKET) {
+            send(client_fds[i], gameOverMsg.c_str(), (int)gameOverMsg.size(), 0);
+          }
+        }
+
+        // 클라이언트가 메시지를 받을 시간 주기
+        Sleep(100); // 100ms 대기
         break;
       }
     }

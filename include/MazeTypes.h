@@ -56,10 +56,18 @@ struct ServerSnapshot {
 
   float myVisibility = 15.0f;
 
-
+  std::vector<int> activeItemIds;
 };
 
 struct Vec3 {
   float x, y, z;
   Vec3(float _x = 0, float _y = 0, float _z = 0) : x(_x), y(_y), z(_z) {}
+};
+
+struct Item {
+  int id;
+  int row;
+  int col;
+  int type;
+  bool active;
 };
