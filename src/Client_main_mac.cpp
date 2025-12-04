@@ -18,6 +18,7 @@
 #include <sstream>
 #include <vector>
 #include <map>
+#include <algorithm>
 
 #include "MazeGame.h"
 #include "MazeTypes.h"
@@ -32,42 +33,54 @@ std::map<int, Item> g_items;
 MazeGame g_game;
 bool g_gameOver = false;
 
-// 키 상태
 bool g_keyStates[4] = {false, false, false, false};
 enum KeyIndex { KEY_W = 0, KEY_A = 1, KEY_S = 2, KEY_D = 3 };
 
 // 카메라 설정
-float g_myVisibility = 5.0f;
+float g_myVisibility = 15.0f;
 float g_gameStartTime = 0.0f;
-float g_sppedTimer = 0.0f;
-float g_visionTimer = 0.0f;
-
-const float CAMERA_INITIAL_HEIGHT = 10.0f;      // 초기 카메라 높이
-const float CAMERA_ZOOM_OUT_RATE = 0.1f;        // 초당 높이 증가량 (조절 가능!)
+const float CAMERA_INITIAL_HEIGHT = 10.0f;
+const float CAMERA_ZOOM_OUT_RATE = 0.1f;
 const float CAMERA_MAX_HEIGHT = 40.0f;
 
-bool g_visionActive = false;
+// Vision 카메라 보너스
+bool  g_visionActive = false;
 float g_visionEndTime = 0.0f;
 float g_cameraBonusHeight = 0.0f;
 std::vector<int> g_prevActiveIds;
 
-float randomInRange(float minV, float maxV){
-	float r = static_cast<float>(rand()) / RAND_MAX;
-	return minV + r * (maxV - minV);
+// 아이템 타이머 (HUD 표시용)
+float g_speedTimer = 0.0f;
+float g_visionTimer = 0.0f;
 
+// 이전 프레임 시간 (deltaTime 계산용)
+double g_lastFrameTime = 0.0;
+
+// ===== Vision 함수들 =====
+float randomInRange(float minV, float maxV) {
+    float r = static_cast<float>(rand()) / RAND_MAX;
+    return minV + r * (maxV - minV);
 }
 
-void onVisionItemPicked(){
-	double now = glfwGetTime();
+void onVisionItemPicked() {
+    double now = glfwGetTime();
+    const float MIN_BONUS = -3.0f;
+    const float MAX_BONUS = 10.0f;
+    const float VISION_DURATION = 5.0f;
 
-	const float MIN_BONUS = -3.0f;
-	const float MAX_BONUS = 10.0f;
+    g_cameraBonusHeight = randomInRange(MIN_BONUS, MAX_BONUS);
+    g_visionActive = true;
+    g_visionEndTime = (float)now + VISION_DURATION;
+    g_visionTimer = VISION_DURATION;  // HUD 타이머도 설정
 
-	g_cameraBonusHeight = randomInRange(MIN_BONUS, MAX_BONUS);
-	g_visionActive = true;
-	g_visionEndTime = (float)now + 5.0f;
-std::cout << "[Vision] ACTIVATED! bonus=" << g_cameraBonusHeight
-              << " end=" << g_visionEndTime << "\n";
+    std::cout << "[Vision] ACTIVATED! bonus=" << g_cameraBonusHeight
+              << " duration=" << VISION_DURATION << "s\n";
+}
+
+void onSpeedItemPicked() {
+    const float SPEED_DURATION = 5.0f;
+    g_speedTimer = SPEED_DURATION;
+    std::cout << "[Speed] ACTIVATED! duration=" << SPEED_DURATION << "s\n";
 }
 
 // ====== 서버 메시지 파싱 ======
@@ -75,6 +88,7 @@ void parseSnapshot(const char* buf) {
   std::string msg(buf);
 
   std::cout << "[Client] Received: " << msg.substr(0, 50) << "...\n";
+
   if (msg.rfind("GAMEOVER", 0) == 0) {
     std::stringstream ss(msg);
     std::string header;
@@ -94,13 +108,14 @@ void parseSnapshot(const char* buf) {
     std::string header;
     int count;
     ss >> header >> count;
- std::cout << "[Client] ===== ITEMS packet: count=" << count << " =====\n";
+
+    std::cout << "[Client] ===== ITEMS packet: count=" << count << " =====\n";
     for (int i = 0; i < count; ++i) {
       int id, row, col, type;
       if (ss >> id >> row >> col >> type) {
         g_items[id] = {id, row, col, type, true};
         g_game.addItem(id, row, col, type);
-std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
+        std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
                   << " type=" << type << "\n";
       }
     }
@@ -108,10 +123,8 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
     return;
   }
 
-  // MAZE 패킷 처리
   if (msg.rfind("MAZE", 0) == 0) {
     std::stringstream ss(msg);
-
     std::string header;
     ss >> header;
 
@@ -122,13 +135,11 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
     }
 
     if (rows <= 0 || cols <= 0) {
-      std::cout << "[Client] MAZE invalid size: "
-                << rows << "x" << cols << "\n";
+      std::cout << "[Client] MAZE invalid size: " << rows << "x" << cols << "\n";
       return;
     }
 
-    std::vector<std::vector<MazeCell>> cells(
-        rows, std::vector<MazeCell>(cols));
+    std::vector<std::vector<MazeCell>> cells(rows, std::vector<MazeCell>(cols));
 
     for (int r = 0; r < rows; ++r) {
       for (int c = 0; c < cols; ++c) {
@@ -148,12 +159,10 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
     }
 
     g_game.setMaze(cells, 5.0f);
-    std::cout << "[Client] Maze parsed & applied ("
-              << rows << "x" << cols << ")\n";
+    std::cout << "[Client] Maze parsed & applied (" << rows << "x" << cols << ")\n";
     return;
   }
 
-  // SNAP 패킷 파싱
   if (msg.rfind("SNAP", 0) == 0) {
     std::stringstream ss(msg);
     std::string header;
@@ -166,7 +175,6 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
     g_game.setOtherPosition(otX, otY, otZ);
     g_myVisibility = myVis;
 
-    // 활성 아이템 ID 수집
     std::vector<int> activeIds;
     for (int i = 0; i < activeCount; ++i) {
       int id;
@@ -174,7 +182,9 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
         activeIds.push_back(id);
       }
     }
-	 for (int prevId : g_prevActiveIds) {
+
+    // ===== 아이템 픽업 감지 =====
+    for (int prevId : g_prevActiveIds) {
         bool stillActive = false;
         for (int curId : activeIds) {
             if (curId == prevId) {
@@ -183,28 +193,31 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
             }
         }
         if (!stillActive) {
-            // 이전에 있었는데 지금 사라짐 → 픽업된 것!
             auto it = g_items.find(prevId);
-            if (it != g_items.end() && it->second.type == 4) {
-                std::cout << "[Client] Vision item " << prevId << " picked!\n";
-                onVisionItemPicked();
+            if (it != g_items.end()) {
+                if (it->second.type == 4) {  // Vision
+                    std::cout << "[Client] Vision item " << prevId << " picked!\n";
+                    onVisionItemPicked();
+                } else if (it->second.type == 2) {  // Speed
+                    std::cout << "[Client] Speed item " << prevId << " picked!\n";
+                    onSpeedItemPicked();
+                }
             }
         }
     }
     g_prevActiveIds = activeIds;
 
- static int snapCount = 0;
-    if (snapCount % 60 == 0) {  // 1초마다
+    static int snapCount = 0;
+    if (snapCount % 60 == 0) {
       std::cout << "[Client] SNAP: activeCount=" << activeCount
                 << " activeIds=[";
       for (int id : activeIds) std::cout << id << " ";
       std::cout << "]\n";
     }
     snapCount++;
-    // MazeGame에 동기화
+
     g_game.updateItemStates(activeIds);
 
-    // g_items도 동기화
     for (auto& kv : g_items) {
       kv.second.active = false;
     }
@@ -279,9 +292,7 @@ void myLookAt(float eyeX, float eyeY, float eyeZ, float centerX, float centerY,
   glTranslatef(-eyeX, -eyeY, -eyeZ);
 }
 
-// ===== 키 콜백 =====
-void key_callback(GLFWwindow* window, int key, int scancode, int action,
-                  int mods) {
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods) {
   if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
     glfwSetWindowShouldClose(window, GLFW_TRUE);
     return;
@@ -307,7 +318,6 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action,
   }
 }
 
-// ===== 서버 통신 함수 =====
 void sendInputToServer() {
   std::string cmd;
 
@@ -337,15 +347,12 @@ void receiveFromServer() {
     if (errno != EAGAIN && errno != EWOULDBLOCK) {
       std::cout << "[Client] recv error: " << errno << "\n";
     }
-    else if (len == 0) {
-      // 서버가 연결을 정상 종료
-      std::cout << "[Client] Server closed connection\n";
-      g_gameOver = true;
-    }
+  } else if (len == 0) {
+    std::cout << "[Client] Server closed connection\n";
+    g_gameOver = true;
   }
 }
 
-// ===== GLFW + GLAD 초기화 =====
 bool initGLFW_GLAD(GLFWwindow*& window) {
   if (!glfwInit()) return false;
 
@@ -376,46 +383,114 @@ bool initGLFW_GLAD(GLFWwindow*& window) {
   return true;
 }
 
+// ===== HUD 타이머 바 렌더링 =====
+void renderHUD() {
+    const float BAR_WIDTH = 200.0f;
+    const float BAR_HEIGHT = 20.0f;
+    const float PADDING = 10.0f;
+    const float ITEM_DURATION = 5.0f;
+
+    // 람다에 상수들을 명시적으로 캡처 (= 로 값 캡처)
+    auto drawTimerBar = [=](float x, float y, float ratio, float r, float g, float b) {
+        // 배경 (검정)
+        glColor3f(0.0f, 0.0f, 0.0f);
+        glBegin(GL_QUADS);
+        glVertex2f(x, y);
+        glVertex2f(x + BAR_WIDTH, y);
+        glVertex2f(x + BAR_WIDTH, y + BAR_HEIGHT);
+        glVertex2f(x, y + BAR_HEIGHT);
+        glEnd();
+
+        // 진행 바
+        glColor3f(r, g, b);
+        glBegin(GL_QUADS);
+        glVertex2f(x, y);
+        glVertex2f(x + BAR_WIDTH * ratio, y);
+        glVertex2f(x + BAR_WIDTH * ratio, y + BAR_HEIGHT);
+        glVertex2f(x, y + BAR_HEIGHT);
+        glEnd();
+    };
+
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0, g_width, g_height, 0, -1, 1);
+
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+
+    glDisable(GL_DEPTH_TEST);
+
+    // Speed 타이머 (파란색)
+    if (g_speedTimer > 0.0f) {
+        float ratio = g_speedTimer / ITEM_DURATION;
+        drawTimerBar(PADDING, PADDING, ratio, 0.0f, 0.5f, 1.0f);
+    }
+
+    // Vision 타이머 (노란색)
+    if (g_visionTimer > 0.0f) {
+        float ratio = g_visionTimer / ITEM_DURATION;
+        drawTimerBar(PADDING, PADDING + BAR_HEIGHT + PADDING, ratio, 1.0f, 1.0f, 0.0f);
+    }
+
+    glEnable(GL_DEPTH_TEST);
+
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+}
 // ===== 렌더링 =====
 void render() {
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    double now = glfwGetTime();
+    float deltaTime = (float)(now - g_lastFrameTime);
+    g_lastFrameTime = now;
 
-  glMatrixMode(GL_MODELVIEW);
-  glLoadIdentity();
+    // 타이머 감소
+    if (g_speedTimer > 0.0f) {
+        g_speedTimer -= deltaTime;
+        if (g_speedTimer < 0.0f) g_speedTimer = 0.0f;
+    }
+    if (g_visionTimer > 0.0f) {
+        g_visionTimer -= deltaTime;
+        if (g_visionTimer < 0.0f) g_visionTimer = 0.0f;
+    }
 
-  Vec3 c = g_game.getMyWorldCenter();
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-  double now = glfwGetTime();
-  float elapsedTime = (float)(now - g_gameStartTime);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
 
-  // 기본 카메라 높이: 아이템과 무관하게 시간에 따라 증가
-  float baseHeight = CAMERA_INITIAL_HEIGHT + elapsedTime * CAMERA_ZOOM_OUT_RATE;
+    Vec3 c = g_game.getMyWorldCenter();
+    float elapsedTime = (float)(now - g_gameStartTime);
 
-  // Vision 효과 종료 체크
-  if (g_visionActive && now >= g_visionEndTime) {
-      g_visionActive      = false;
-      g_cameraBonusHeight = 0.0f;
-		std::cout << "[Vision] End\n";
-  }
+    // 기본 카메라 높이
+    float baseHeight = CAMERA_INITIAL_HEIGHT + elapsedTime * CAMERA_ZOOM_OUT_RATE;
 
-  // 실제 카메라 높이 = 기본 + (효과 중이면 보너스)
-  float cameraHeight = baseHeight;
-  if (g_visionActive) {
-      cameraHeight += g_cameraBonusHeight;
-  }
+    // Vision 효과 종료 체크
+    if (g_visionActive && now >= g_visionEndTime) {
+        g_visionActive = false;
+        g_cameraBonusHeight = 0.0f;
+        std::cout << "[Vision] Effect ended\n";
+    }
 
-  if (cameraHeight > CAMERA_MAX_HEIGHT) {
-      cameraHeight = CAMERA_MAX_HEIGHT;
-  }
-  myLookAt(
-    c.x,
-    cameraHeight,
-    c.z,
-    c.x, 0.0f, c.z,
-    0.0f, 0.0f, -1.0f
-  );
+    // 실제 카메라 높이
+    float cameraHeight = baseHeight;
+    if (g_visionActive) {
+        cameraHeight += g_cameraBonusHeight;
+    }
 
-  g_game.draw();
+    if (cameraHeight > CAMERA_MAX_HEIGHT) {
+        cameraHeight = CAMERA_MAX_HEIGHT;
+    }
+
+    myLookAt(c.x, cameraHeight, c.z, c.x, 0.0f, c.z, 0.0f, 0.0f, -1.0f);
+
+    g_game.draw();
+
+    // HUD 렌더링
+    renderHUD();
 }
 
 // =========================
@@ -469,11 +544,9 @@ int main() {
 
   std::cout << "[Client] Connected to server\n";
 
-  // INIT 전송
   std::string initCmd = "INIT";
   send(g_sock, initCmd.c_str(), initCmd.size(), 0);
 
-  // MAZE 수신
   {
     char buf[65536];
     ssize_t len = recv(g_sock, buf, sizeof(buf) - 1, 0);
@@ -487,7 +560,6 @@ int main() {
     }
   }
 
-  // ITEMS 수신
   {
     char buf[65536];
     ssize_t len = recv(g_sock, buf, sizeof(buf) - 1, 0);
@@ -501,11 +573,12 @@ int main() {
     }
   }
 
-  // non-blocking 설정
   int flags = fcntl(g_sock, F_GETFL, 0);
   fcntl(g_sock, F_SETFL, flags | O_NONBLOCK);
+
   g_gameStartTime = glfwGetTime();
-  // 메인 루프
+  g_lastFrameTime = g_gameStartTime;
+
   double lastInputTime = glfwGetTime();
   double lastReceiveTime = glfwGetTime();
   const double INPUT_INTERVAL = 0.05;
