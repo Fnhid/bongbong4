@@ -124,8 +124,37 @@ void Server::generateMaze(int rows, int cols) {
   m_goalCol = cols - 1;
   m_cells[m_goalRow][m_goalCol].type = 3;
 
-  std::uniform_int_distribution<int> distR(0, rows - 1);
+   std::uniform_int_distribution<int> distR(0, rows - 1);
   std::uniform_int_distribution<int> distC(0, cols - 1);
+
+  // 이전 goal 흔적 제거
+  for (int r = 0; r < rows; ++r) {
+    for (int c = 0; c < cols; ++c) {
+      if (m_cells[r][c].type == 3) m_cells[r][c].type = 0;
+    }
+  }
+
+  // (0,0)과 너무 가까운 곳은 피하고, 최소한 한 방향 이상은 뚫린 칸으로 선택
+  while (true) {
+    int gr = distR(rng);
+    int gc = distC(rng);
+
+    if (gr == 0 && gc == 0) continue;  // 시작 위치 피하기
+
+    MazeCell& cell = m_cells[gr][gc];
+    int openCount = 0;
+    if (!cell.wallUp)    openCount++;
+    if (!cell.wallDown)  openCount++;
+    if (!cell.wallLeft)  openCount++;
+    if (!cell.wallRight) openCount++;
+
+    if (openCount >= 1) {   // 막힌 방(사방이 벽) 아니면 OK
+      m_goalRow = gr;
+      m_goalCol = gc;
+      cell.type = 3;
+      break;
+    }
+  }
 
   m_items.clear();
   m_cellToItemId.clear();

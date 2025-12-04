@@ -39,10 +39,37 @@ enum KeyIndex { KEY_W = 0, KEY_A = 1, KEY_S = 2, KEY_D = 3 };
 // 카메라 설정
 float g_myVisibility = 5.0f;
 float g_gameStartTime = 0.0f;
+float g_sppedTimer = 0.0f;
+float g_visionTimer = 0.0f;
+
 const float CAMERA_INITIAL_HEIGHT = 10.0f;      // 초기 카메라 높이
 const float CAMERA_ZOOM_OUT_RATE = 0.1f;        // 초당 높이 증가량 (조절 가능!)
-const float CAMERA_MAX_HEIGHT = 40.0f;          // 최대 카메라 높이
-const float CAMERA_VISIBILITY_MULTIPLIER = 0.3f; // visibility 보너스 배율
+const float CAMERA_MAX_HEIGHT = 40.0f;
+
+bool g_visionActive = false;
+float g_visionEndTime = 0.0f;
+float g_cameraBonusHeight = 0.0f;
+std::vector<int> g_prevActiveIds;
+
+float randomInRange(float minV, float maxV){
+	float r = static_cast<float>(rand()) / RAND_MAX;
+	return minV + r * (maxV - minV);
+
+}
+
+void onVisionItemPicked(){
+	double now = glfwGetTime();
+
+	const float MIN_BONUS = -3.0f;
+	const float MAX_BONUS = 10.0f;
+
+	g_cameraBonusHeight = randomInRange(MIN_BONUS, MAX_BONUS);
+	g_visionActive = true;
+	g_visionEndTime = (float)now + 5.0f;
+std::cout << "[Vision] ACTIVATED! bonus=" << g_cameraBonusHeight
+              << " end=" << g_visionEndTime << "\n";
+}
+
 // ====== 서버 메시지 파싱 ======
 void parseSnapshot(const char* buf) {
   std::string msg(buf);
@@ -147,6 +174,25 @@ std::cout << "[Client] Item " << id << ": row=" << row << " col=" << col
         activeIds.push_back(id);
       }
     }
+	 for (int prevId : g_prevActiveIds) {
+        bool stillActive = false;
+        for (int curId : activeIds) {
+            if (curId == prevId) {
+                stillActive = true;
+                break;
+            }
+        }
+        if (!stillActive) {
+            // 이전에 있었는데 지금 사라짐 → 픽업된 것!
+            auto it = g_items.find(prevId);
+            if (it != g_items.end() && it->second.type == 4) {
+                std::cout << "[Client] Vision item " << prevId << " picked!\n";
+                onVisionItemPicked();
+            }
+        }
+    }
+    g_prevActiveIds = activeIds;
+
  static int snapCount = 0;
     if (snapCount % 60 == 0) {  // 1초마다
       std::cout << "[Client] SNAP: activeCount=" << activeCount
@@ -338,17 +384,29 @@ void render() {
   glLoadIdentity();
 
   Vec3 c = g_game.getMyWorldCenter();
-  float elapsedTime = glfwGetTime() - g_gameStartTime;
-  float timeBonusHeight = elapsedTime * CAMERA_ZOOM_OUT_RATE;
-  float visibilityBonus = (g_myVisibility - 15.0f) * CAMERA_VISIBILITY_MULTIPLIER;
 
-  float cameraHeight = CAMERA_INITIAL_HEIGHT + timeBonusHeight + visibilityBonus;
+  double now = glfwGetTime();
+  float elapsedTime = (float)(now - g_gameStartTime);
 
-  // 최대 높이 제한
-  if (cameraHeight > CAMERA_MAX_HEIGHT) {
-    cameraHeight = CAMERA_MAX_HEIGHT;
+  // 기본 카메라 높이: 아이템과 무관하게 시간에 따라 증가
+  float baseHeight = CAMERA_INITIAL_HEIGHT + elapsedTime * CAMERA_ZOOM_OUT_RATE;
+
+  // Vision 효과 종료 체크
+  if (g_visionActive && now >= g_visionEndTime) {
+      g_visionActive      = false;
+      g_cameraBonusHeight = 0.0f;
+		std::cout << "[Vision] End\n";
   }
 
+  // 실제 카메라 높이 = 기본 + (효과 중이면 보너스)
+  float cameraHeight = baseHeight;
+  if (g_visionActive) {
+      cameraHeight += g_cameraBonusHeight;
+  }
+
+  if (cameraHeight > CAMERA_MAX_HEIGHT) {
+      cameraHeight = CAMERA_MAX_HEIGHT;
+  }
   myLookAt(
     c.x,
     cameraHeight,
