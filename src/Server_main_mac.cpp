@@ -96,7 +96,7 @@ int main() {
         std::cout << "[Server] Client " << num_clients << " connected\n";
 
         if (num_clients == 2 && !game_started) {
-          server.generateMaze(20, 20);
+          server.generateMaze(50, 50);
           server.startGame();
           game_started = true;
           std::cout << "[Server] Both players connected. Game started!\n";

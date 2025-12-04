@@ -161,7 +161,7 @@ void Server::generateMaze(int rows, int cols) {
   m_nextItemId = 0;
 
   // Speed 아이템
-  for (int i = 0; i < 8; ++i) {
+  for (int i = 0; i < 15; ++i) {
     int rr = distR(rng);
     int cc = distC(rng);
     if ((rr == 0 && cc == 0) || (rr == m_goalRow && cc == m_goalCol)) continue;
@@ -174,7 +174,7 @@ void Server::generateMaze(int rows, int cols) {
   }
 
   // Vision 아이템
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < 15; ++i) {
     int rr = distR(rng);
     int cc = distC(rng);
     if ((rr == 0 && cc == 0) || (rr == m_goalRow && cc == m_goalCol)) continue;
