@@ -24,7 +24,11 @@ void broadcastGameState(Server& server, int* client_fds, int num_clients) {
                            std::to_string(snap.otherX) + " " +
                            std::to_string(snap.otherY) + " " +
                            std::to_string(snap.otherZ) + " " +
-                            std::to_string(snap.myVisibility);
+                            std::to_string(snap.myVisibility) + " " +
+                            std::to_string(snap.activeItemIds.size());
+    for (int id : snap.activeItemIds) {
+      snap_str += " " + std::to_string(id);
+    }
 
     ssize_t sent = send(client_fds[i], snap_str.c_str(), snap_str.size(), 0);
     if (sent <= 0) {
@@ -92,7 +96,7 @@ int main() {
         std::cout << "[Server] Client " << num_clients << " connected\n";
 
         if (num_clients == 2 && !game_started) {
-          server.generateMaze(20, 20);
+          server.generateMaze(50, 50);
           server.startGame();
           game_started = true;
           std::cout << "[Server] Both players connected. Game started!\n";
@@ -138,7 +142,19 @@ int main() {
 
             send(client_fds[i], maze_str.c_str(), maze_str.size(), 0);
             std::cout << "[Server] Sent maze to P" << i << "\n";
-            continue;
+			const auto& items = server.getItems();
+  			std::string item_str = "ITEMS " + std::to_string(items.size());
+  			for (const auto& item : items) {
+    			if (item.active) {
+      				item_str += " " + std::to_string(item.id) + " " +
+                  	std::to_string(item.row) + " " +
+                  	std::to_string(item.col) + " " +
+                  	std::to_string(item.type);
+    			}
+  			}
+  			send(client_fds[i], item_str.c_str(), item_str.size(), 0);
+            std::cout << "[Server] Sent maze + items to P" << i << "\n";
+			continue;
           }
 
           if (msg.find("MOVE UP") == 0) {
@@ -167,6 +183,13 @@ int main() {
 
       if (server.isGameOver()) {
         std::cout << "[Server] Game over. Winner: Player " << server.winnerId() << "\n";
+        std::string gameOverMsg = "GAMEOVER " + std::to_string(server.winnerId());
+        for (int i = 0; i < num_clients; ++i) {
+          if (client_fds[i] >= 0) {
+            send(client_fds[i], gameOverMsg.c_str(), gameOverMsg.size(), 0);
+          }
+        }
+        usleep(100000);
         break;
       }
     }

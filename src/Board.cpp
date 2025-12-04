@@ -1,241 +1,102 @@
 #include "Board.h"
+#include <glad/glad.h>
 
-Board::Board()
-    : m_tileSize(1.0f)
-{
-}
+Board::Board() : m_tileSize(1.0f) {}
 
-void Board::setCells(const std::vector<std::vector<MazeCell>>& cells,
-                     float tileSize)
-{
-    m_cells    = cells;
+void Board::setCells(const std::vector<std::vector<MazeCell>>& cells, float tileSize) {
+    m_cells = cells;
     m_tileSize = tileSize;
 }
 
+void Board::drawCube(float x, float y, float z, float w, float h, float d) const {
+  glBegin(GL_QUADS);
+
+  // Front
+  glVertex3f(x, y, z + d);
+  glVertex3f(x + w, y, z + d);
+  glVertex3f(x + w, y + h, z + d);
+  glVertex3f(x, y + h, z + d);
+
+  // Back
+  glVertex3f(x, y, z);
+  glVertex3f(x, y + h, z);
+  glVertex3f(x + w, y + h, z);
+  glVertex3f(x + w, y, z);
+
+  // Left
+  glVertex3f(x, y, z);
+  glVertex3f(x, y, z + d);
+  glVertex3f(x, y + h, z + d);
+  glVertex3f(x, y + h, z);
+
+  // Right
+  glVertex3f(x + w, y, z);
+  glVertex3f(x + w, y + h, z);
+  glVertex3f(x + w, y + h, z + d);
+  glVertex3f(x + w, y, z + d);
+
+  // Top
+  glVertex3f(x, y + h, z);
+  glVertex3f(x, y + h, z + d);
+  glVertex3f(x + w, y + h, z + d);
+  glVertex3f(x + w, y + h, z);
+
+  // Bottom
+  glVertex3f(x, y, z);
+  glVertex3f(x + w, y, z);
+  glVertex3f(x + w, y, z + d);
+  glVertex3f(x, y, z + d);
+
+  glEnd();
+}
+
 void Board::draw() const {
-  if (m_cells.empty()) return;
+  const float WALL_HEIGHT = 2.0f;
+  const float WALL_THICKNESS = 0.2f;
 
   int rows = static_cast<int>(m_cells.size());
-  int cols = static_cast<int>(m_cells[0].size());
+  int cols = (rows > 0) ? static_cast<int>(m_cells[0].size()) : 0;
 
   for (int r = 0; r < rows; ++r) {
     for (int c = 0; c < cols; ++c) {
-      drawCell(r, c, m_cells[r][c]);
+      const MazeCell& cell = m_cells[r][c];
+
+      float x0 = c * m_tileSize;
+      float z0 = r * m_tileSize;
+      float x1 = x0 + m_tileSize;
+      float z1 = z0 + m_tileSize;
+
+      // Goal 렌더링
+      if (cell.type == 3) {
+        glColor3f(1.0f, 0.84f, 0.0f);
+        drawCube(x0 + m_tileSize * 0.2f, 0.0f, z0 + m_tileSize * 0.2f,
+                 m_tileSize * 0.6f, 1.5f, m_tileSize * 0.6f);
+      }
+
+      // 바닥
+      glColor3f(0.2f, 0.2f, 0.2f);
+      glBegin(GL_QUADS);
+        glVertex3f(x0, 0.0f, z0);
+        glVertex3f(x1, 0.0f, z0);
+        glVertex3f(x1, 0.0f, z1);
+        glVertex3f(x0, 0.0f, z1);
+      glEnd();
+
+      // 벽
+      glColor3f(0.3f, 0.3f, 0.3f);
+
+      if (cell.wallUp) {
+        drawCube(x0, 0.0f, z0, m_tileSize, WALL_HEIGHT, WALL_THICKNESS);
+      }
+      if (cell.wallDown) {
+        drawCube(x0, 0.0f, z1 - WALL_THICKNESS, m_tileSize, WALL_HEIGHT, WALL_THICKNESS);
+      }
+      if (cell.wallLeft) {
+        drawCube(x0, 0.0f, z0, WALL_THICKNESS, WALL_HEIGHT, m_tileSize);
+      }
+      if (cell.wallRight) {
+        drawCube(x1 - WALL_THICKNESS, 0.0f, z0, WALL_THICKNESS, WALL_HEIGHT, m_tileSize);
+      }
     }
   }
-}
-
-void Board::drawCell(int row, int col, const MazeCell& cell) const
-{
-    float cellSize = m_tileSize * 5.0f;
-    float x = col * cellSize;
-    float z = row * cellSize;
-    float wallHeight = 3.5f;
-    float wallThickness = 0.3f;
-
-    // ===== 바닥 그리기 =====
-    glColor3f(0.3f, 0.3f, 0.35f);
-    glBegin(GL_QUADS);
-    glVertex3f(x, 0.0f, z);
-    glVertex3f(x + cellSize, 0.0f, z);
-    glVertex3f(x + cellSize, 0.0f, z + cellSize);
-    glVertex3f(x, 0.0f, z + cellSize);
-    glEnd();
-
-    // ===== 아이템 표시 =====
-    if (cell.type == 2 || cell.type == 4 || cell.type == 3) {
-        float itemSize = cellSize * 0.3f;
-        float itemOffset = (cellSize - itemSize) * 0.5f;
-        float yy = 0.3f;
-
-        if (cell.type == 2)      glColor3f(1.0f, 1.0f, 0.0f);
-        else if (cell.type == 4) glColor3f(0.0f, 0.7f, 1.0f);
-        else if (cell.type == 3) glColor3f(0.0f, 1.0f, 0.0f);
-
-        glBegin(GL_QUADS);
-        glVertex3f(x + itemOffset, yy, z + itemOffset);
-        glVertex3f(x + itemOffset + itemSize, yy, z + itemOffset);
-        glVertex3f(x + itemOffset + itemSize, yy, z + itemOffset + itemSize);
-        glVertex3f(x + itemOffset, yy, z + itemOffset + itemSize);
-        glEnd();
-    }
-
-    // ===== 벽 그리기 (두껍게) =====
-    glColor3f(0.6f, 0.5f, 0.4f);
-
-    // 위쪽 벽
-    if (cell.wallUp) {
-        // 앞면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, z);
-        glVertex3f(x + cellSize, 0.0f, z);
-        glVertex3f(x + cellSize, wallHeight, z);
-        glVertex3f(x, wallHeight, z);
-        glEnd();
-
-        // 뒷면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, z + wallThickness);
-        glVertex3f(x + cellSize, 0.0f, z + wallThickness);
-        glVertex3f(x + cellSize, wallHeight, z + wallThickness);
-        glVertex3f(x, wallHeight, z + wallThickness);
-        glEnd();
-
-        // 위면
-        glBegin(GL_QUADS);
-        glVertex3f(x, wallHeight, z);
-        glVertex3f(x + cellSize, wallHeight, z);
-        glVertex3f(x + cellSize, wallHeight, z + wallThickness);
-        glVertex3f(x, wallHeight, z + wallThickness);
-        glEnd();
-
-        // 왼쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, z);
-        glVertex3f(x, 0.0f, z + wallThickness);
-        glVertex3f(x, wallHeight, z + wallThickness);
-        glVertex3f(x, wallHeight, z);
-        glEnd();
-
-        // 오른쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(x + cellSize, 0.0f, z);
-        glVertex3f(x + cellSize, 0.0f, z + wallThickness);
-        glVertex3f(x + cellSize, wallHeight, z + wallThickness);
-        glVertex3f(x + cellSize, wallHeight, z);
-        glEnd();
-    }
-
-    // 아래쪽 벽
-    if (cell.wallDown) {
-        float zz = z + cellSize;
-
-        // 앞면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, zz - wallThickness);
-        glVertex3f(x + cellSize, 0.0f, zz - wallThickness);
-        glVertex3f(x + cellSize, wallHeight, zz - wallThickness);
-        glVertex3f(x, wallHeight, zz - wallThickness);
-        glEnd();
-
-        // 뒷면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, zz);
-        glVertex3f(x + cellSize, 0.0f, zz);
-        glVertex3f(x + cellSize, wallHeight, zz);
-        glVertex3f(x, wallHeight, zz);
-        glEnd();
-
-        // 위면
-        glBegin(GL_QUADS);
-        glVertex3f(x, wallHeight, zz - wallThickness);
-        glVertex3f(x + cellSize, wallHeight, zz - wallThickness);
-        glVertex3f(x + cellSize, wallHeight, zz);
-        glVertex3f(x, wallHeight, zz);
-        glEnd();
-
-        // 왼쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, zz - wallThickness);
-        glVertex3f(x, 0.0f, zz);
-        glVertex3f(x, wallHeight, zz);
-        glVertex3f(x, wallHeight, zz - wallThickness);
-        glEnd();
-
-        // 오른쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(x + cellSize, 0.0f, zz - wallThickness);
-        glVertex3f(x + cellSize, 0.0f, zz);
-        glVertex3f(x + cellSize, wallHeight, zz);
-        glVertex3f(x + cellSize, wallHeight, zz - wallThickness);
-        glEnd();
-    }
-
-    // 왼쪽 벽
-    if (cell.wallLeft) {
-        // 앞면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, z);
-        glVertex3f(x, 0.0f, z + cellSize);
-        glVertex3f(x, wallHeight, z + cellSize);
-        glVertex3f(x, wallHeight, z);
-        glEnd();
-
-        // 뒷면
-        glBegin(GL_QUADS);
-        glVertex3f(x + wallThickness, 0.0f, z);
-        glVertex3f(x + wallThickness, 0.0f, z + cellSize);
-        glVertex3f(x + wallThickness, wallHeight, z + cellSize);
-        glVertex3f(x + wallThickness, wallHeight, z);
-        glEnd();
-
-        // 위면
-        glBegin(GL_QUADS);
-        glVertex3f(x, wallHeight, z);
-        glVertex3f(x + wallThickness, wallHeight, z);
-        glVertex3f(x + wallThickness, wallHeight, z + cellSize);
-        glVertex3f(x, wallHeight, z + cellSize);
-        glEnd();
-
-        // 앞쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, z);
-        glVertex3f(x + wallThickness, 0.0f, z);
-        glVertex3f(x + wallThickness, wallHeight, z);
-        glVertex3f(x, wallHeight, z);
-        glEnd();
-
-        // 뒤쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(x, 0.0f, z + cellSize);
-        glVertex3f(x + wallThickness, 0.0f, z + cellSize);
-        glVertex3f(x + wallThickness, wallHeight, z + cellSize);
-        glVertex3f(x, wallHeight, z + cellSize);
-        glEnd();
-    }
-
-    // 오른쪽 벽
-    if (cell.wallRight) {
-        float xx = x + cellSize;
-
-        // 앞면
-        glBegin(GL_QUADS);
-        glVertex3f(xx - wallThickness, 0.0f, z);
-        glVertex3f(xx - wallThickness, 0.0f, z + cellSize);
-        glVertex3f(xx - wallThickness, wallHeight, z + cellSize);
-        glVertex3f(xx - wallThickness, wallHeight, z);
-        glEnd();
-
-        // 뒷면
-        glBegin(GL_QUADS);
-        glVertex3f(xx, 0.0f, z);
-        glVertex3f(xx, 0.0f, z + cellSize);
-        glVertex3f(xx, wallHeight, z + cellSize);
-        glVertex3f(xx, wallHeight, z);
-        glEnd();
-
-        // 위면
-        glBegin(GL_QUADS);
-        glVertex3f(xx - wallThickness, wallHeight, z);
-        glVertex3f(xx, wallHeight, z);
-        glVertex3f(xx, wallHeight, z + cellSize);
-        glVertex3f(xx - wallThickness, wallHeight, z + cellSize);
-        glEnd();
-
-        // 앞쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(xx - wallThickness, 0.0f, z);
-        glVertex3f(xx, 0.0f, z);
-        glVertex3f(xx, wallHeight, z);
-        glVertex3f(xx - wallThickness, wallHeight, z);
-        glEnd();
-
-        // 뒤쪽 옆면
-        glBegin(GL_QUADS);
-        glVertex3f(xx - wallThickness, 0.0f, z + cellSize);
-        glVertex3f(xx, 0.0f, z + cellSize);
-        glVertex3f(xx, wallHeight, z + cellSize);
-        glVertex3f(xx - wallThickness, wallHeight, z + cellSize);
-        glEnd();
-    }
 }

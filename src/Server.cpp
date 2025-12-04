@@ -124,23 +124,66 @@ void Server::generateMaze(int rows, int cols) {
   m_goalCol = cols - 1;
   m_cells[m_goalRow][m_goalCol].type = 3;
 
-  std::uniform_int_distribution<int> distR(0, rows - 1);
+   std::uniform_int_distribution<int> distR(0, rows - 1);
   std::uniform_int_distribution<int> distC(0, cols - 1);
 
-  for (int i = 0; i < 8; ++i) {
-    int rr = distR(rng);
-    int cc = distC(rng);
-    if ((rr == 0 && cc == 0) || (rr == m_goalRow && cc == m_goalCol)) continue;
-    if (m_cells[rr][cc].type != 0) continue;
-    m_cells[rr][cc].type = 2;
+  // 이전 goal 흔적 제거
+  for (int r = 0; r < rows; ++r) {
+    for (int c = 0; c < cols; ++c) {
+      if (m_cells[r][c].type == 3) m_cells[r][c].type = 0;
+    }
   }
 
-  for (int i = 0; i < 4; ++i) {
+  // (0,0)과 너무 가까운 곳은 피하고, 최소한 한 방향 이상은 뚫린 칸으로 선택
+  while (true) {
+    int gr = distR(rng);
+    int gc = distC(rng);
+
+    if (gr == 0 && gc == 0) continue;  // 시작 위치 피하기
+
+    MazeCell& cell = m_cells[gr][gc];
+    int openCount = 0;
+    if (!cell.wallUp)    openCount++;
+    if (!cell.wallDown)  openCount++;
+    if (!cell.wallLeft)  openCount++;
+    if (!cell.wallRight) openCount++;
+
+    if (openCount >= 1) {   // 막힌 방(사방이 벽) 아니면 OK
+      m_goalRow = gr;
+      m_goalCol = gc;
+      cell.type = 3;
+      break;
+    }
+  }
+
+  m_items.clear();
+  m_cellToItemId.clear();
+  m_nextItemId = 0;
+
+  // Speed 아이템
+  for (int i = 0; i < 15; ++i) {
     int rr = distR(rng);
     int cc = distC(rng);
     if ((rr == 0 && cc == 0) || (rr == m_goalRow && cc == m_goalCol)) continue;
     if (m_cells[rr][cc].type != 0) continue;
+
+    m_cells[rr][cc].type = 2;
+    m_items.push_back({m_nextItemId, rr, cc, 2, true});
+    m_cellToItemId[cellKey(rr, cc)] = m_nextItemId;
+    m_nextItemId++;
+  }
+
+  // Vision 아이템
+  for (int i = 0; i < 15; ++i) {
+    int rr = distR(rng);
+    int cc = distC(rng);
+    if ((rr == 0 && cc == 0) || (rr == m_goalRow && cc == m_goalCol)) continue;
+    if (m_cells[rr][cc].type != 0) continue;
+
     m_cells[rr][cc].type = 4;
+    m_items.push_back({m_nextItemId, rr, cc, 4, true});
+    m_cellToItemId[cellKey(rr, cc)] = m_nextItemId;
+    m_nextItemId++;
   }
 
   m_gameOver = false;
@@ -237,70 +280,53 @@ void Server::startGame() {
 }
 
 bool Server::canMoveTo(float x, float z, float cellSize) const {
-  const float PLAYER_RADIUS = 0.6f;  // ✅ Sphere 반지름과 동일
+  const float PLAYER_RADIUS = 0.6f;
   const float WALL_THICKNESS = 0.3f;
 
-  // 플레이어가 속한 셀 확인
   int centerRow = static_cast<int>(z / cellSize);
   int centerCol = static_cast<int>(x / cellSize);
 
   if (!isInside(centerRow, centerCol)) return false;
 
-  // 플레이어의 바운딩 박스
   float leftX = x - PLAYER_RADIUS;
   float rightX = x + PLAYER_RADIUS;
   float topZ = z - PLAYER_RADIUS;
   float bottomZ = z + PLAYER_RADIUS;
 
-  // 영향받는 셀들 계산
   int leftCol = static_cast<int>(leftX / cellSize);
   int rightCol = static_cast<int>(rightX / cellSize);
   int topRow = static_cast<int>(topZ / cellSize);
   int bottomRow = static_cast<int>(bottomZ / cellSize);
 
-  // 각 셀의 벽과 충돌 체크
   for (int r = topRow; r <= bottomRow; r++) {
     for (int c = leftCol; c <= rightCol; c++) {
       if (!isInside(r, c)) return false;
 
       const MazeCell& cell = m_cells[r][c];
 
-      // 셀의 실제 경계 (벽 두께 고려)
       float cellMinX = c * cellSize;
       float cellMaxX = (c + 1) * cellSize;
       float cellMinZ = r * cellSize;
       float cellMaxZ = (r + 1) * cellSize;
 
-      // 위쪽 벽 충돌 (z 최소값)
       if (cell.wallUp) {
         float wallMaxZ = cellMinZ + WALL_THICKNESS;
-        if (topZ < wallMaxZ) {
-          return false;
-        }
+        if (topZ < wallMaxZ) return false;
       }
 
-      // 아래쪽 벽 충돌
       if (cell.wallDown) {
         float wallMinZ = cellMaxZ - WALL_THICKNESS;
-        if (bottomZ > wallMinZ) {
-          return false;
-        }
+        if (bottomZ > wallMinZ) return false;
       }
 
-      // 왼쪽 벽 충돌
       if (cell.wallLeft) {
         float wallMaxX = cellMinX + WALL_THICKNESS;
-        if (leftX < wallMaxX) {
-          return false;
-        }
+        if (leftX < wallMaxX) return false;
       }
 
-      // 오른쪽 벽 충돌
       if (cell.wallRight) {
         float wallMinX = cellMaxX - WALL_THICKNESS;
-        if (rightX > wallMinX) {
-          return false;
-        }
+        if (rightX > wallMinX) return false;
       }
     }
   }
@@ -309,28 +335,60 @@ bool Server::canMoveTo(float x, float z, float cellSize) const {
 }
 
 void Server::handleItemIfAny(PlayerState& p) {
-  MazeCell& cell = m_cells[p.row][p.col];
+const float CELL_SIZE = 5.0f;
+  const float PICKUP_RADIUS = 1.5f;
+  int key = cellKey(p.row, p.col);
+  auto it = m_cellToItemId.find(key);
+  if (it == m_cellToItemId.end()) return;
 
-  if (cell.type == 2) {
-    cell.type = 0;
+ int itemId = it->second;
+  Item& item = m_items[itemId];
+  if (!item.active) return;
+
+
+ float itemWorldX = (item.col + 0.5f) * CELL_SIZE;
+  float itemWorldZ = (item.row + 0.5f) * CELL_SIZE;
+
+  float dx = p.x - itemWorldX;
+  float dz = p.z - itemWorldZ;
+  float distance = std::sqrt(dx * dx + dz * dz);
+
+  if (distance > PICKUP_RADIUS) return;
+
+  if (item.type == 2) {
     p.speed = 2.0f;
     p.speedTimer = 5.0f;
-    std::cout << "[Server] Player " << p.id << " picked SPEED.\n";
-  } else if (cell.type == 4) {
-    cell.type = 0;
-    // vision 아이템: 현재 visibility에 +8 보너스
-    float baseVisibility = 15.0f + (m_gameTime * 0.3f);  // ✅ 수정
-    if (baseVisibility > 35.0f) baseVisibility = 35.0f;  // ✅ 수정
-    p.visibility = baseVisibility + 8.0f;  // ✅ +10 → +8
+    item.active = false;
+    m_cells[p.row][p.col].type = 0;
+    m_cellToItemId.erase(it);
+
+    std::cout << "[Server] Player " << p.id << " picked SPEED (item " << itemId << ")\n";
+
+  } else if (item.type == 4) {
+    float baseVisibility = 15.0f + (m_gameTime * 0.3f);
+    if (baseVisibility > 35.0f) baseVisibility = 35.0f;
+    p.visibility = baseVisibility + 8.0f;
     p.visionTimer = 5.0f;
-    std::cout << "[Server] Player " << p.id << " picked VISION (now "
-              << p.visibility << ").\n";
+    item.active = false;
+    m_cells[p.row][p.col].type = 0;
+    m_cellToItemId.erase(it);
+
+    std::cout << "[Server] Player " << p.id << " picked VISION (item " << itemId << ")\n";
   }
 }
 
 void Server::handleGoalIfAny(PlayerState& p) {
   if (m_gameOver) return;
+const float CELL_SIZE = 5.0f;
+  const float GOAL_RADIUS = 2.0f;
+float goalWorldX = (m_goalCol + 0.5f) * CELL_SIZE;
+  float goalWorldZ = (m_goalRow + 0.5f) * CELL_SIZE;
 
+  float dx = p.x - goalWorldX;
+  float dz = p.z - goalWorldZ;
+  float distance = std::sqrt(dx * dx + dz * dz);
+
+  if (distance > GOAL_RADIUS) return;
   if (p.row == m_goalRow && p.col == m_goalCol) {
     m_gameOver = true;
     m_winnerId = p.id;
@@ -352,7 +410,7 @@ void Server::update(float deltaTime) {
   const float MOVE_SPEED = 8.0f;
   const float CELL_SIZE = 5.0f;
   const float INPUT_TIMEOUT = 0.15f;
-  const float VISIBILITY_GROWTH_RATE = 0.3f;  // ✅ 0.5 → 0.3 (느리게)
+  const float VISIBILITY_GROWTH_RATE = 0.3f;
   const float MAX_VISIBILITY = 35.0f;
 
   m_gameTime += deltaTime;
@@ -379,8 +437,8 @@ void Server::update(float deltaTime) {
         p.x = targetX;
         p.z = targetZ;
 
-        p.row = static_cast<int>((p.z / CELL_SIZE) + 0.5f);
-        p.col = static_cast<int>((p.x / CELL_SIZE) + 0.5f);
+        p.row = static_cast<int>((p.z / CELL_SIZE));
+        p.col = static_cast<int>((p.x / CELL_SIZE));
 
         if (p.row < 0) p.row = 0;
         if (p.row >= m_rows) p.row = m_rows - 1;
@@ -401,15 +459,16 @@ void Server::update(float deltaTime) {
         p.speed = 1.0f;
       }
     }
+
     if (p.visionTimer > 0.0f) {
       p.visionTimer -= deltaTime;
       if (p.visionTimer <= 0.0f) {
-      float baseVisibility = 15.0f + (m_gameTime * VISIBILITY_GROWTH_RATE);  // ✅ 8.0 → 15.0
-      if (baseVisibility > MAX_VISIBILITY) {
-        baseVisibility = MAX_VISIBILITY;
+        float baseVisibility = 15.0f + (m_gameTime * VISIBILITY_GROWTH_RATE);
+        if (baseVisibility > MAX_VISIBILITY) {
+          baseVisibility = MAX_VISIBILITY;
+        }
+        p.visibility = baseVisibility;
       }
-      p.visibility = baseVisibility;
-    }
     }
   }
 }
@@ -429,6 +488,7 @@ ServerSnapshot Server::getSnapshotFor(int playerId) const {
     snap.myZ = itMe->second.z;
     snap.myVisibility = itMe->second.visibility;
   }
+
   if (itOther != m_players.end()) {
     snap.otherRow = itOther->second.row;
     snap.otherCol = itOther->second.col;
@@ -436,5 +496,30 @@ ServerSnapshot Server::getSnapshotFor(int playerId) const {
     snap.otherY = itOther->second.y;
     snap.otherZ = itOther->second.z;
   }
+
+  // 활성 아이템만 추가
+  int totalItems = m_items.size();
+  int activeItems = 0;
+
+  for (const auto& item : m_items) {
+    if (item.active) {
+      snap.activeItemIds.push_back(item.id);
+      activeItems++;
+    }
+  }
+
+  // 디버그 출력
+  static int logCount = 0;
+  if (logCount % 60 == 0) {
+    std::cout << "[Server] getSnapshotFor: totalItems=" << totalItems
+              << " activeItems=" << activeItems << "\n";
+
+    // 처음 3개 아이템 상태 출력
+    for (int i = 0; i < std::min(3, (int)m_items.size()); ++i) {
+      std::cout << "  Item " << m_items[i].id << ": active=" << m_items[i].active << "\n";
+    }
+  }
+  logCount++;
   return snap;
 }
+

@@ -28,6 +28,13 @@ private:
   void handleItemIfAny(PlayerState& p);
   void handleGoalIfAny(PlayerState& p);
 
+  std::vector<Item> m_items;
+  std::unordered_map<int, int> m_cellToItemId;
+  int m_nextItemId = 0;
+  int cellKey(int row, int col) const {
+	return row * m_cols + col;
+  }
+
 public:
     Server();
 
@@ -42,10 +49,12 @@ public:
 
     ServerSnapshot getSnapshotFor(int playerId) const;
 
+	const std::vector<Item>& getItems() const { return m_items; }
+    void removeItem(int itemId);
     bool isGameOver() const { return m_gameOver; }
     int  winnerId()  const { return m_winnerId; }
 
-    int getRows() const { return m_rows; }
+	int getRows() const { return m_rows; }
     int getCols() const { return m_cols; }
     const std::vector<std::vector<MazeCell>>& getCells() const { return m_cells; }
 };

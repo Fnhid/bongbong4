@@ -129,7 +129,7 @@ if(WIN32)
         gdi32
         winmm
     )
-    message(STATUS "✅ Client configured for Windows")
+    message(STATUS "Client configured for Windows")
 
 elseif(APPLE)
     target_link_libraries(Bongbong4Client PRIVATE
@@ -138,7 +138,7 @@ elseif(APPLE)
         "-framework CoreVideo"
         "-framework OpenGL"
     )
-    message(STATUS "✅ Client configured for macOS")
+    message(STATUS "Client configured for macOS")
 endif()
 
 
