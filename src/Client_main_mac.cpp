@@ -89,7 +89,7 @@ void parseSnapshot(const char* buf) {
   // SNAP 패킷 파싱
   float myX, myY, myZ, otX, otY, otZ, myVis;
   if (sscanf(buf, "SNAP %f %f %f %f %f %f",
-             &myX, &myY, &myZ, &otX, &otY, &otZ) == 6) {
+             &myX, &myY, &myZ, &otX, &otY, &otZ, &myVis) == 7) {
     g_game.setMyPosition(myX, myY, myZ);
     g_game.setOtherPosition(otX, otY, otZ);
     g_myVisibility = myVis;

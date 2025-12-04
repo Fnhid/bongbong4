@@ -25,7 +25,9 @@ void broadcastGameState(Server& server, SOCKET* client_fds, int num_clients) {
                            std::to_string(snap.otherX) + " " +
                            std::to_string(snap.otherY) + " " +
                            std::to_string(snap.otherZ) + " " +
-                           std::to_string(snap.myVisibility);
+                           std::to_string(snap.myVisibility) + " " +
+                           std::to_string(snap.mySpeedTimer) + " " +
+                           std::to_string(snap.myVisionTimer);
 
     int sent = send(client_fds[i], snap_str.c_str(), (int)snap_str.size(), 0);
     if (sent <= 0) {
@@ -175,10 +177,21 @@ int main() {
       }
 
       if (server.isGameOver()) {
-        std::cout << "[Server] Game over. Winner: Player " << server.winnerId() << "\n";
-        break;
+      int winner = server.winnerId();
+
+      std::string msg = "GAMEOVER " + std::to_string(winner);
+
+      for (int i = 0; i < num_clients; ++i) {
+          if (client_fds[i] != INVALID_SOCKET) {
+              send(client_fds[i], msg.c_str(), (int)msg.size(), 0);
+          }
       }
+
+      std::cout << "[Server] Game over. Winner: Player " << winner << "\n";
+      break;
     }
+
+  }
 
     Sleep(1);
   }

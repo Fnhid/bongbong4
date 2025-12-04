@@ -15,6 +15,9 @@ public:
 
     void draw() const;
 
+    void clearItemAt(int row, int col);
+
+
 private:
     std::vector<std::vector<MazeCell>> m_cells;
     float m_tileSize;

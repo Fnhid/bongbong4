@@ -3,6 +3,7 @@
 #include <chrono>
 #include <iostream>
 #include <cmath>
+#include <random>
 
 Server::Server() : m_gameTime(0.0f) {}
 
@@ -309,34 +310,75 @@ bool Server::canMoveTo(float x, float z, float cellSize) const {
 }
 
 void Server::handleItemIfAny(PlayerState& p) {
-  MazeCell& cell = m_cells[p.row][p.col];
+    MazeCell& cell = m_cells[p.row][p.col];
 
-  if (cell.type == 2) {
-    cell.type = 0;
-    p.speed = 2.0f;
-    p.speedTimer = 5.0f;
-    std::cout << "[Server] Player " << p.id << " picked SPEED.\n";
-  } else if (cell.type == 4) {
-    cell.type = 0;
-    // vision 아이템: 현재 visibility에 +8 보너스
-    float baseVisibility = 15.0f + (m_gameTime * 0.3f);  // ✅ 수정
-    if (baseVisibility > 35.0f) baseVisibility = 35.0f;  // ✅ 수정
-    p.visibility = baseVisibility + 8.0f;  // ✅ +10 → +8
-    p.visionTimer = 5.0f;
-    std::cout << "[Server] Player " << p.id << " picked VISION (now "
-              << p.visibility << ").\n";
-  }
+    // 공용 RNG (정적)
+    static std::mt19937 rng(static_cast<unsigned int>(
+        std::chrono::steady_clock::now().time_since_epoch().count()));
+    static std::uniform_int_distribution<int> coin(0, 1);
+
+    if (cell.type == 2) {  // 속도 아이템
+        cell.type = 0;
+
+        bool speedUp = (coin(rng) == 0);
+
+        if (speedUp) {
+            p.speed = 2.0f;       // 빨라짐
+        } else {
+            p.speed = 0.5f;       // 느려짐
+        }
+
+        p.speedTimer = 5.0f;
+        std::cout << "[Server] Player " << p.id
+                  << (speedUp ? " SPEED UP" : " SPEED DOWN") << "\n";
+    }
+    else if (cell.type == 4) {  // 시야 아이템
+        cell.type = 0;
+
+        // 현재 게임 시간 기준 기본 시야
+        const float VISIBILITY_GROWTH_RATE = 0.3f;
+        const float MAX_VISIBILITY = 35.0f;
+        float baseVisibility = 15.0f + (m_gameTime * VISIBILITY_GROWTH_RATE);
+        if (baseVisibility > MAX_VISIBILITY) baseVisibility = MAX_VISIBILITY;
+
+        bool widen = (coin(rng) == 0);
+
+        if (widen) {
+            p.visibility = baseVisibility + 8.0f;   // 넓어짐
+        } else {
+            float v = baseVisibility - 8.0f;        // 좁아짐
+            if (v < 5.0f) v = 5.0f;                 // 너무 안 보이면 답답하니까 하한
+            p.visibility = v;
+        }
+
+        p.visionTimer = 5.0f;
+        std::cout << "[Server] Player " << p.id
+                  << (widen ? " VISION UP" : " VISION DOWN")
+                  << " (vis=" << p.visibility << ")\n";
+    }
 }
+
 
 void Server::handleGoalIfAny(PlayerState& p) {
   if (m_gameOver) return;
 
-  if (p.row == m_goalRow && p.col == m_goalCol) {
+  const float CELL_SIZE = 5.0f;
+
+  float goalX = (m_goalCol + 0.5f) * CELL_SIZE;
+  float goalZ = (m_goalRow + 0.5f) * CELL_SIZE;
+
+  float dx = p.x - goalX;
+  float dz = p.z - goalZ;
+  float dist2 = dx*dx + dz*dz;
+
+  // 골 칸 중심에서 반 셀 정도 이내로 들어오면 승리로 처리
+  float threshold = CELL_SIZE * 0.5f;
+  if (dist2 <= threshold * threshold) {
     m_gameOver = true;
     m_winnerId = p.id;
-    std::cout << "[Server] Player " << p.id << " reached GOAL. GAME OVER\n";
   }
 }
+
 
 void Server::handleMoveRequest(int playerId, Direction dir) {
   auto it = m_players.find(playerId);
@@ -422,13 +464,16 @@ ServerSnapshot Server::getSnapshotFor(int playerId) const {
   auto itOther = m_players.find(1 - playerId);
 
   if (itMe != m_players.end()) {
-    snap.myRow = itMe->second.row;
-    snap.myCol = itMe->second.col;
-    snap.myX = itMe->second.x;
-    snap.myY = itMe->second.y;
-    snap.myZ = itMe->second.z;
-    snap.myVisibility = itMe->second.visibility;
-  }
+    const auto &me = itMe->second;
+    snap.myRow = me.row;
+    snap.myCol = me.col;
+    snap.myX = me.x;
+    snap.myY = me.y;
+    snap.myZ = me.z;
+    snap.myVisibility = me.visibility;
+    snap.mySpeedTimer  = me.speedTimer;   // ✅
+    snap.myVisionTimer = me.visionTimer; // ✅
+}
   if (itOther != m_players.end()) {
     snap.otherRow = itOther->second.row;
     snap.otherCol = itOther->second.col;
