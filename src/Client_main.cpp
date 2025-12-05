@@ -162,6 +162,7 @@ void parseSnapshot(const char* buf) {
   }
 
   // SNAP
+  // SNAP
   if (msg.rfind("SNAP", 0) == 0) {
     std::stringstream ss(msg);
     std::string header;
@@ -183,7 +184,11 @@ void parseSnapshot(const char* buf) {
       if (ss >> id) activeIds.push_back(id);
     }
 
-    // 아이템 픽업 감지
+    // ===== 아이템 픽업 감지 (내 주변에 있었던 아이템만) =====
+    const float CELL_SIZE = 5.0f;
+    const float PICKUP_RADIUS = 1.5f;  // 서버 handleItemIfAny와 동일
+    const float EPS = 0.1f;            // 여유분
+
     for (int prevId : g_prevActiveIds) {
       bool stillActive = false;
       for (int curId : activeIds) {
@@ -196,19 +201,36 @@ void parseSnapshot(const char* buf) {
       if (!stillActive) {
         auto it = g_items.find(prevId);
         if (it != g_items.end()) {
-          if (it->second.type == 4)
-            onVisionItemPicked();
-          else if (it->second.type == 2)
-            onSpeedItemPicked();
+          const Item& item = it->second;
+
+          float itemX = (item.col + 0.5f) * CELL_SIZE;
+          float itemZ = (item.row + 0.5f) * CELL_SIZE;
+
+          float dx = myX - itemX;
+          float dz = myZ - itemZ;
+          float dist = std::sqrt(dx * dx + dz * dz);
+
+          // 아이템이 내 캐릭터 근처였을 때만 "내가 먹은 것"으로 간주
+          if (dist <= PICKUP_RADIUS + EPS) {
+            if (item.type == 4)
+              onVisionItemPicked();
+            else if (item.type == 2)
+              onSpeedItemPicked();
+          }
         }
       }
     }
+
     g_prevActiveIds = activeIds;
 
     g_game.updateItemStates(activeIds);
 
+    // 로컬 g_items active 플래그 갱신
     for (auto& kv : g_items) kv.second.active = false;
-    for (int id : activeIds) g_items[id].active = true;
+    for (int id : activeIds) {
+      auto it = g_items.find(id);
+      if (it != g_items.end()) it->second.active = true;
+    }
 
     return;
   }

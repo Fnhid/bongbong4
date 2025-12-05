@@ -1,8 +1,9 @@
 ﻿#include "Server.h"
+
 #include <algorithm>
 #include <chrono>
-#include <iostream>
 #include <cmath>
+#include <iostream>
 
 Server::Server() : m_gameTime(0.0f) {}
 
@@ -11,11 +12,11 @@ bool Server::isInside(int r, int c) const {
 }
 
 class UnionFind {
-private:
+ private:
   std::vector<int> parent;
   std::vector<int> rank;
 
-public:
+ public:
   UnionFind(int n) : parent(n), rank(n, 0) {
     for (int i = 0; i < n; i++) {
       parent[i] = i;
@@ -124,7 +125,7 @@ void Server::generateMaze(int rows, int cols) {
   m_goalCol = cols - 1;
   m_cells[m_goalRow][m_goalCol].type = 3;
 
-   std::uniform_int_distribution<int> distR(0, rows - 1);
+  std::uniform_int_distribution<int> distR(0, rows - 1);
   std::uniform_int_distribution<int> distC(0, cols - 1);
 
   // 이전 goal 흔적 제거
@@ -143,12 +144,12 @@ void Server::generateMaze(int rows, int cols) {
 
     MazeCell& cell = m_cells[gr][gc];
     int openCount = 0;
-    if (!cell.wallUp)    openCount++;
-    if (!cell.wallDown)  openCount++;
-    if (!cell.wallLeft)  openCount++;
+    if (!cell.wallUp) openCount++;
+    if (!cell.wallDown) openCount++;
+    if (!cell.wallLeft) openCount++;
     if (!cell.wallRight) openCount++;
 
-    if (openCount >= 1) {   // 막힌 방(사방이 벽) 아니면 OK
+    if (openCount >= 1) {  // 막힌 방(사방이 벽) 아니면 OK
       m_goalRow = gr;
       m_goalCol = gc;
       cell.type = 3;
@@ -189,7 +190,8 @@ void Server::generateMaze(int rows, int cols) {
   m_gameOver = false;
   m_winnerId = -1;
 
-  std::cout << "[Server] Maze generated (Kruskal): " << rows << "x" << cols << "\n";
+  std::cout << "[Server] Maze generated (Kruskal): " << rows << "x" << cols
+            << "\n";
 }
 
 int Server::addPlayer(const std::string& name) {
@@ -215,9 +217,7 @@ int Server::addPlayer(const std::string& name) {
   return newId;
 }
 
-bool Server::isReady() const {
-  return (m_players.size() == 2);
-}
+bool Server::isReady() const { return (m_players.size() == 2); }
 
 void Server::startGame() {
   if (!isReady()) return;
@@ -335,18 +335,17 @@ bool Server::canMoveTo(float x, float z, float cellSize) const {
 }
 
 void Server::handleItemIfAny(PlayerState& p) {
-const float CELL_SIZE = 5.0f;
+  const float CELL_SIZE = 5.0f;
   const float PICKUP_RADIUS = 1.5f;
   int key = cellKey(p.row, p.col);
   auto it = m_cellToItemId.find(key);
   if (it == m_cellToItemId.end()) return;
 
- int itemId = it->second;
+  int itemId = it->second;
   Item& item = m_items[itemId];
   if (!item.active) return;
 
-
- float itemWorldX = (item.col + 0.5f) * CELL_SIZE;
+  float itemWorldX = (item.col + 0.5f) * CELL_SIZE;
   float itemWorldZ = (item.row + 0.5f) * CELL_SIZE;
 
   float dx = p.x - itemWorldX;
@@ -362,7 +361,8 @@ const float CELL_SIZE = 5.0f;
     m_cells[p.row][p.col].type = 0;
     m_cellToItemId.erase(it);
 
-    std::cout << "[Server] Player " << p.id << " picked SPEED (item " << itemId << ")\n";
+    std::cout << "[Server] Player " << p.id << " picked SPEED (item " << itemId
+              << ")\n";
 
   } else if (item.type == 4) {
     float baseVisibility = 15.0f + (m_gameTime * 0.3f);
@@ -373,15 +373,16 @@ const float CELL_SIZE = 5.0f;
     m_cells[p.row][p.col].type = 0;
     m_cellToItemId.erase(it);
 
-    std::cout << "[Server] Player " << p.id << " picked VISION (item " << itemId << ")\n";
+    std::cout << "[Server] Player " << p.id << " picked VISION (item " << itemId
+              << ")\n";
   }
 }
 
 void Server::handleGoalIfAny(PlayerState& p) {
   if (m_gameOver) return;
-const float CELL_SIZE = 5.0f;
+  const float CELL_SIZE = 5.0f;
   const float GOAL_RADIUS = 2.0f;
-float goalWorldX = (m_goalCol + 0.5f) * CELL_SIZE;
+  float goalWorldX = (m_goalCol + 0.5f) * CELL_SIZE;
   float goalWorldZ = (m_goalRow + 0.5f) * CELL_SIZE;
 
   float dx = p.x - goalWorldX;
@@ -427,10 +428,18 @@ void Server::update(float deltaTime) {
       float targetZ = p.z;
 
       switch (p.currentDirection) {
-        case Direction::Up:    targetZ -= moveAmount; break;
-        case Direction::Down:  targetZ += moveAmount; break;
-        case Direction::Left:  targetX -= moveAmount; break;
-        case Direction::Right: targetX += moveAmount; break;
+        case Direction::Up:
+          targetZ -= moveAmount;
+          break;
+        case Direction::Down:
+          targetZ += moveAmount;
+          break;
+        case Direction::Left:
+          targetX -= moveAmount;
+          break;
+        case Direction::Right:
+          targetX += moveAmount;
+          break;
       }
 
       if (canMoveTo(targetX, targetZ, CELL_SIZE)) {
@@ -498,7 +507,7 @@ ServerSnapshot Server::getSnapshotFor(int playerId) const {
   }
 
   // 활성 아이템만 추가
-  int totalItems = m_items.size();
+  int totalItems = (int)m_items.size();
   int activeItems = 0;
 
   for (const auto& item : m_items) {
@@ -516,10 +525,10 @@ ServerSnapshot Server::getSnapshotFor(int playerId) const {
 
     // 처음 3개 아이템 상태 출력
     for (int i = 0; i < std::min(3, (int)m_items.size()); ++i) {
-      std::cout << "  Item " << m_items[i].id << ": active=" << m_items[i].active << "\n";
+      std::cout << "  Item " << m_items[i].id
+                << ": active=" << m_items[i].active << "\n";
     }
   }
   logCount++;
   return snap;
 }
-
