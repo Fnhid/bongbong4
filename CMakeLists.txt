@@ -4,21 +4,17 @@ project(Bongbong4)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-
 # ============================
-# Platform Detection
+# Platform Check (Windows Only)
 # ============================
-if(WIN32)
-    message(STATUS "Detected Windows")
-elseif(APPLE)
-    message(STATUS "Detected macOS")
+if(NOT WIN32)
+    message(FATAL_ERROR "❌ This project now supports only Windows build.")
 else()
-    message(FATAL_ERROR "❌ This project only supports Windows and macOS.")
+    message(STATUS "Detected Windows")
 endif()
 
-
 # ============================
-# Fetch Dependencies (GLFW, GLM)
+# Dependencies (GLFW, GLM)
 # ============================
 include(FetchContent)
 
@@ -43,20 +39,13 @@ FetchContent_MakeAvailable(glm)
 
 find_package(OpenGL REQUIRED)
 
-
-# ==============================================================
-#  SERVER  (OS-Specific: only main file changes)
-# ==============================================================
+# ============================
+# SERVER
+# ============================
 message(STATUS "📦 Building Server")
 
-if(WIN32)
-    set(SERVER_MAIN src/Server_main_win.cpp)
-elseif(APPLE)
-    set(SERVER_MAIN src/Server_main_mac.cpp)
-endif()
-
 set(SERVER_SOURCES
-    ${SERVER_MAIN}
+    src/Server_main.cpp       # 통합된 단일 entry point 파일
     src/Server.cpp
 )
 
@@ -72,33 +61,19 @@ add_executable(Bongbong4Server ${SERVER_SOURCES} ${SERVER_HEADERS})
 
 target_include_directories(Bongbong4Server PRIVATE ${CMAKE_SOURCE_DIR}/include)
 
-if(WIN32)
-    target_link_libraries(Bongbong4Server PRIVATE ws2_32)
-elseif(APPLE)
-    target_link_libraries(Bongbong4Server PRIVATE
-        "-framework Cocoa"
-        "-framework Foundation"
-    )
-endif()
+target_link_libraries(Bongbong4Server PRIVATE ws2_32)
 
-
-# ==============================================================
-#  CLIENT (OS-Specific: only main file changes)
-# ==============================================================
+# ============================
+# CLIENT
+# ============================
 message(STATUS "📦 Building Client")
 
-if(WIN32)
-    set(CLIENT_MAIN src/Client_main_win.cpp)
-elseif(APPLE)
-    set(CLIENT_MAIN src/Client_main_mac.cpp)
-endif()
-
 set(CLIENT_SOURCES
-    ${CLIENT_MAIN}
+    src/Client_main.cpp       # 통합된 단일 entry point 파일
     src/glad.c
     src/MazeGame.cpp
     src/Board.cpp
-    src/Sphere.cpp     # Sphere는 공통 사용
+    src/Sphere.cpp
 )
 
 set(CLIENT_HEADERS
@@ -120,31 +95,15 @@ target_include_directories(Bongbong4Client PRIVATE
 target_link_libraries(Bongbong4Client PRIVATE
     glfw
     ${OPENGL_LIBRARIES}
+    ws2_32
+    opengl32
+    gdi32
+    winmm
 )
 
-if(WIN32)
-    target_link_libraries(Bongbong4Client PRIVATE
-        ws2_32
-        opengl32
-        gdi32
-        winmm
-    )
-    message(STATUS "Client configured for Windows")
-
-elseif(APPLE)
-    target_link_libraries(Bongbong4Client PRIVATE
-        "-framework Cocoa"
-        "-framework IOKit"
-        "-framework CoreVideo"
-        "-framework OpenGL"
-    )
-    message(STATUS "Client configured for macOS")
-endif()
-
-
-# ==============================================================
-# Shader Copy (Client-only)
-# ==============================================================
+# ============================
+# Shader Copy
+# ============================
 add_custom_command(TARGET Bongbong4Client POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_SOURCE_DIR}/shaders

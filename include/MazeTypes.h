@@ -1,44 +1,40 @@
 #pragma once
-#include <vector>
 #include <string>
+#include <vector>
 
-enum class Direction {
-  Up,
-  Down,
-  Left,
-  Right
-};
+enum class Direction { Up, Down, Left, Right };
 
 struct MazeCell {
   int type = 0;  // 0=empty, 1=wall, 2=speed, 3=goal, 4=vision
 
-  bool wallUp    = true;
-  bool wallDown  = true;
-  bool wallLeft  = true;
+  bool wallUp = true;
+  bool wallDown = true;
+  bool wallLeft = true;
   bool wallRight = true;
 
   MazeCell() = default;
 };
 
 struct PlayerState {
-  int         id         = -1;
+  int id = -1;
   std::string name;
 
-  int         row        = 0;
-  int         col        = 0;
+  int row = 0;
+  int col = 0;
 
-  float       x          = 0.0f;
-  float       y          = 0.5f;
-  float       z          = 0.0f;
+  float x = 0.0f;
+  float y = 0.5f;
+  float z = 0.0f;
 
-  float speed      = 1.0f;
+  float speed = 1.0f;
   float visibility = 15.0f;
-  bool  connected  = false;
+  bool connected = false;
 
-  float speedTimer  = 0.0f;
+  float speedTimer = 0.0f;
   float visionTimer = 0.0f;
 
   Direction currentDirection = Direction::Up;
+  int sock;
   bool isMoving = false;
   float lastInputTime = 0.0f;
 };
@@ -46,8 +42,8 @@ struct PlayerState {
 struct ServerSnapshot {
   std::vector<std::vector<MazeCell>> cells;
 
-  int myRow    = 0;
-  int myCol    = 0;
+  int myRow = 0;
+  int myCol = 0;
   int otherRow = 0;
   int otherCol = 0;
 
@@ -57,6 +53,9 @@ struct ServerSnapshot {
   float myVisibility = 15.0f;
 
   std::vector<int> activeItemIds;
+
+  float mySpeedTimer = 0.0f;
+  float myVisionTimer = 0.0f;
 };
 
 struct Vec3 {
